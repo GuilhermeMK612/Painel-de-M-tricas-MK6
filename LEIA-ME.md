@@ -2,7 +2,7 @@
 
 Cópia publicada do painel de métricas de pré-vendas que roda no Claude.
 O site fica no GitHub Pages e os números ficam nos arquivos `dados/` deste repositório.
-Quem salva pela seção 08 "Atualizar dados" grava direto nesses arquivos, sem publicar HTML novo.
+Quem salva pela seção 09 "Atualizar dados" grava direto nesses arquivos, sem publicar HTML novo.
 
 ## Pastas
 
@@ -32,7 +32,7 @@ Quem salva pela seção 08 "Atualizar dados" grava direto nesses arquivos, sem p
 
 ## Como atualizar
 
-- **Números:** na seção 08 "Atualizar dados" do site. Ao salvar, o painel recalcula na hora e um aviso no canto confirma "Salvo no GitHub". Cada salvamento vira um commit em `dados/`. Quem abrir ou recarregar o site já vê os números novos.
+- **Números:** na seção 09 "Atualizar dados" do site. Ao salvar, o painel recalcula na hora e um aviso no canto confirma "Salvo no GitHub". Cada salvamento vira um commit em `dados/`. Quem abrir ou recarregar o site já vê os números novos.
 - **Se aparecer "Não foi salvo no GitHub":** as alterações continuam na tela; confira o token e clique em "Tentar de novo".
 - **Visual e funcionalidades:** peça ao Claude. Ele altera `painel/` ou `motor/` no GitHub, e o GitHub Pages republica em cerca de 1 minuto. Os números não se perdem.
 - **Histórico:** todo salvamento fica no histórico de commits do repositório, então dá para ver e desfazer qualquer alteração.
