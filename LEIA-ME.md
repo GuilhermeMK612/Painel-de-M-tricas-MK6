@@ -1,23 +1,38 @@
 # Painel de Métricas — Pré-vendas MK6 (site)
 
 Cópia publicada do painel de métricas de pré-vendas que roda no Claude.
-O Netlify publica esta pasta como ela está e cria uma função que lê e grava os números.
+O site fica no GitHub Pages e os números ficam nos arquivos `dados/` deste repositório.
+Quem salva pela seção 08 "Atualizar dados" grava direto nesses arquivos, sem publicar HTML novo.
 
 ## Pastas
 
 - `index.html`: página de entrada do site.
 - `painel/`: os arquivos do painel, idênticos aos do Claude: `index.html`, `estilo.css`, `calculos.js`, `painel.js` e `editor.js`.
-- `dados/`: os números iniciais. Valem até a primeira gravação pelo editor:
+- `dados/`: os números.
   - `periodos.json`: um item por período (`id` = `AAAA-MM-DD_AAAA-MM-DD`, início, fim e caixa coletado);
   - `linhas.json`: uma linha por pré-vendas × origem em cada período (`periodo` aponta para o `id` do período);
   - `params.json`: filtros iniciais (em branco = abre no período mais recente).
-- `netlify/functions/dados.mjs`: a função `/api/dados`. Ela entrega os números ao painel e grava o que é salvo na seção "Atualizar dados" no armazenamento do Netlify (Netlify Blobs), mediante a senha `EDITOR_SENHA`.
-- `motor/`: faz o painel rodar fora do Claude. `motor.js` cuida dos cálculos, dos desenhos, dos filtros e das gravações, e `motor.css` da fonte e dos componentes básicos. A biblioteca d3 v7.9.0 vem junto, com a licença dela.
-- `package.json`: dependência da função (`@netlify/blobs`).
-- `netlify.toml`: diz ao Netlify o que publicar e onde fica a função.
+- `motor/`: faz o painel rodar fora do Claude. `motor.js` cuida dos cálculos, dos desenhos, dos filtros e das gravações no GitHub, e `motor.css` da fonte e dos componentes básicos. A biblioteca d3 v7.9.0 vem junto, com a licença dela.
+- `config.json`: repositório onde o painel grava. Em branco, ele descobre sozinho pelo endereço do GitHub Pages (`dono.github.io/repositorio`). Preencha `owner` e `repo` só se usar outro endereço, e `branch` se não for `main`.
+- `.nojekyll`: faz o GitHub Pages publicar os arquivos como estão.
+
+## Como colocar no ar (uma vez)
+
+1. Suba todos os arquivos num repositório do GitHub, na branch `main`.
+2. No repositório: Settings > Pages > Build and deployment > Source: **Deploy from a branch**, branch **main**, pasta **/ (root)**. Salve.
+3. Em cerca de 1 minuto o site fica em `https://<seu-usuário>.github.io/<nome-do-repositório>/`.
+
+## Token para salvar (uma vez por aparelho)
+
+1. No GitHub: foto do perfil > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > Generate new token.
+2. Repository access: **Only select repositories** e escolha o repositório do painel.
+3. Permissions > Repository permissions > **Contents: Read and write**. Não precisa de mais nada.
+4. Gere e copie o token. Na primeira vez que salvar no site, ele pede o token; cole ali. Ele fica guardado só naquele navegador.
+5. Quem não tem token só visualiza.
 
 ## Como atualizar
 
-- **Números:** na seção 08 "Atualizar dados" do site. Salvar pede a senha de edição uma vez por aparelho. A alteração vale na hora para todos e não gera nova publicação. Depois da primeira gravação, os números ficam no armazenamento do Netlify, e os arquivos de `dados/` deixam de ser usados.
-- **Visual e funcionalidades:** peça ao Claude. Ele altera `painel/` ou `motor/` no GitHub, e o Netlify republica em cerca de 1 minuto. Os números salvos não se perdem.
-- **Senha:** fica na variável de ambiente `EDITOR_SENHA`, em Project configuration > Environment variables. Depois de trocar a senha, faça um novo deploy.
+- **Números:** na seção 08 "Atualizar dados" do site. Ao salvar, o painel recalcula na hora e um aviso no canto confirma "Salvo no GitHub". Cada salvamento vira um commit em `dados/`. Quem abrir ou recarregar o site já vê os números novos.
+- **Se aparecer "Não foi salvo no GitHub":** as alterações continuam na tela; confira o token e clique em "Tentar de novo".
+- **Visual e funcionalidades:** peça ao Claude. Ele altera `painel/` ou `motor/` no GitHub, e o GitHub Pages republica em cerca de 1 minuto. Os números não se perdem.
+- **Histórico:** todo salvamento fica no histórico de commits do repositório, então dá para ver e desfazer qualquer alteração.
