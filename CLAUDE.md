@@ -32,7 +32,7 @@ Painel de métricas de pré-vendas (SDRs) da MK6, publicado no GitHub Pages a pa
 
 ## Onde ficam os números
 
-- O Guilherme lança e corrige os números pelo próprio site, na seção 08 "Atualizar dados", com o token. Cada salvamento é um commit em `dados/`.
+- O Guilherme lança e corrige os números pelo próprio site, na seção 09 "Atualizar dados", com o token. Cada salvamento é um commit em `dados/`.
 - Antes de mexer em `dados/*.json` por aqui, faça `git pull`: o site grava nesses arquivos e o repositório pode estar à frente. Para correções de números, prefira orientar o uso do editor do site.
 - Regras de negócio:
   - Farmer fica fora do funil: a venda e o caixa entram no total, mas não nas taxas.
@@ -43,4 +43,4 @@ Painel de métricas de pré-vendas (SDRs) da MK6, publicado no GitHub Pages a pa
 
 - Rode `python3 -m http.server` na raiz e abra `http://localhost:8000`. Fora do `github.io` e com `config.json` em branco, o painel abre somente leitura, com os números de `dados/`.
 - Para testar a gravação sem tocar no repositório real, simule a API do GitHub (por exemplo, com `page.route` do Playwright) e preencha `config.json` só no teste.
-- Confira no navegador: botões de mês, filtro da visão geral, abas de funil, rankings e, na seção 08, salvar e recarregar.
+- Confira no navegador: botões de mês, filtro da visão geral, abas de funil, rankings e, na seção 09, salvar e recarregar.
