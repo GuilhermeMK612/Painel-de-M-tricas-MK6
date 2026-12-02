@@ -1,0 +1,6 @@
+# Site estático + uma função (netlify/functions/dados.mjs) que lê e grava os dados do editor.
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"

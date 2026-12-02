@@ -1,0 +1,9 @@
+{
+  "name": "painel-metricas-mk6",
+  "private": true,
+  "description": "Painel de Métricas — Pré-vendas MK6 (site estático + função de dados no Netlify)",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
