@@ -656,5 +656,103 @@
     });
   });
 
+  // 05 · pré-vendas individual (métricas de um pré-vendas em cada funil)
+  if (window.mk6Sdr === undefined) window.mk6Sdr = '';
+  const sdrNomes = () => {
+    const rk = ok('ranking_sdr') || [];
+    const sf = ok('sdr_funil') || [];
+    const nomes = rk.map((r) => r.pre_vendas).filter(Boolean);
+    sf.forEach((r) => { if (r.pre_vendas && !nomes.includes(r.pre_vendas)) nomes.push(r.pre_vendas); });
+    return nomes.sort((a, b) => a.localeCompare(b));
+  };
+  const sdrAtual = () => {
+    const nomes = sdrNomes();
+    if (!nomes.includes(window.mk6Sdr)) window.mk6Sdr = nomes[0] || '';
+    return window.mk6Sdr;
+  };
+  const redesenharSdr = () => { dash.draw('sdr-abas'); dash.draw('sdr-referencia'); dash.draw('sdr-funil-corpo'); dash.draw('sdr-funil-total'); };
+  dash.draw('sdr-abas', (box) => {
+    const nomes = sdrNomes();
+    const atual = sdrAtual();
+    if (!nomes.length) { box.replaceChildren(mk('span', 'x-empty', failText('ranking_sdr'))); return; }
+    box.replaceChildren(...nomes.map((nome) => {
+      const b = mk('button', nome === atual ? 'x-tab is-on' : 'x-tab', nome);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(nome === atual));
+      b.addEventListener('click', () => { window.mk6Sdr = nome; redesenharSdr(); });
+      return b;
+    }));
+  });
+  const sdrTotal = (rows) => {
+    const div = (a, b) => (b ? a / b : null);
+    const t = {leads: 0, agendamentos: 0, comparecimentos: 0, pitchs: 0, vendas: 0, faturamento: 0};
+    let vendasFunil = 0;
+    rows.forEach((r) => { Object.keys(t).forEach((k) => { t[k] += Number(r[k]) || 0; }); if (!r.fora_funil) vendasFunil += Number(r.vendas) || 0; });
+    t.faturamento = Math.round(t.faturamento * 100) / 100;
+    return {
+      ...t,
+      tx_agend: div(t.agendamentos, t.leads),
+      tx_comparec: div(t.comparecimentos, t.agendamentos),
+      tx_pitch: div(t.pitchs, t.comparecimentos),
+      tx_fech: div(vendasFunil, t.pitchs),
+      tx_conv: div(vendasFunil, t.comparecimentos),
+      part_fat_sdr: t.faturamento ? 1 : null,
+    };
+  };
+  dash.draw('sdr-referencia', (p) => {
+    const rows = ok('sdr_funil');
+    p.replaceChildren();
+    if (!rows) { p.textContent = failText('sdr_funil'); return; }
+    const nome = sdrAtual();
+    if (!nome) { p.textContent = '—'; return; }
+    const meus = rows.filter((r) => r.pre_vendas === nome);
+    if (!meus.length) { p.append(mk('span', 'x-ref-k', nome), document.createTextNode('sem lançamentos no período escolhido')); return; }
+    const t = sdrTotal(meus);
+    p.append(mk('span', 'x-ref-k', `${nome} · todos os funis`));
+    [['leads', 'Leads', 'int'], ['vendas', 'Vendas', 'int'], ['faturamento', 'Faturamento', 'brl'], ['tx_conv', 'Tx. Conversão', 'pct']].forEach(([k, rot, f], i) => {
+      if (i) p.append(document.createTextNode('  ·  '));
+      p.append(document.createTextNode(`${rot} `), mk('b', '', fmt(t[k], f)));
+    });
+  });
+  const COLS_SDR_FUNIL = [['canal', 'txt'], ['leads', 'int'], ['agendamentos', 'int'], ['comparecimentos', 'int'], ['pitchs', 'int'], ['vendas', 'int'], ['faturamento', 'brl'], ['tx_agend', 'pct'], ['tx_comparec', 'pct'], ['tx_pitch', 'pct'], ['tx_fech', 'pct'], ['tx_conv', 'pct'], ['part_fat_sdr', 'pct']];
+  const COMPARA_SDR = ['tx_agend', 'tx_comparec', 'tx_pitch', 'tx_fech', 'tx_conv'];
+  dash.draw('sdr-funil-corpo', (tb) => {
+    const rows = ok('sdr_funil');
+    const canais = ok('por_canal') || [];
+    tb.replaceChildren();
+    const vazio = (txt) => { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = COLS_SDR_FUNIL.length; td.className = 'x-empty'; td.textContent = txt; };
+    if (!rows) { vazio(failText('sdr_funil')); return; }
+    const nome = sdrAtual();
+    const meus = rows.filter((r) => r.pre_vendas === nome).sort((a, b) => b.faturamento - a.faturamento || b.leads - a.leads);
+    if (!meus.length) { vazio(nome ? `${nome} não tem lançamentos no período escolhido.` : '—'); return; }
+    meus.forEach((r) => {
+      const ref = canais.find((c) => c.canal === r.canal);
+      const tr = tb.insertRow();
+      tr.setAttribute('data-key', `${enc(r.pre_vendas)},${enc(r.canal)}`);
+      COLS_SDR_FUNIL.forEach(([k, f]) => {
+        const td = tr.insertCell();
+        if (k === 'pitchs' && r.pitch_informado === 'nao') { td.textContent = 'n/i'; return; }
+        td.textContent = fmt(r[k], f);
+        if (k === 'part_fat_sdr') return;
+        if (f === 'pct' && r[k] !== null && r[k] > 1) { td.classList.add('x-flag'); return; }
+        if (COMPARA_SDR.includes(k) && ref && r[k] !== null && ref[k] !== null && ref[k] !== undefined && Math.abs(r[k] - ref[k]) > 1e-9) td.classList.add(r[k] > ref[k] ? 'x-up' : 'x-down');
+      });
+    });
+  });
+  dash.draw('sdr-funil-total', (tf) => {
+    const rows = ok('sdr_funil');
+    tf.replaceChildren();
+    if (!rows) return;
+    const meus = rows.filter((r) => r.pre_vendas === sdrAtual());
+    if (!meus.length) return;
+    const t = sdrTotal(meus);
+    const tr = tf.insertRow();
+    COLS_SDR_FUNIL.forEach(([k, f]) => {
+      const td = tr.insertCell();
+      td.textContent = k === 'canal' ? 'Total' : fmt(t[k], f);
+    });
+  });
+
   window.addEventListener('beforeprint', () => { if (window.mk6Funil) { window.mk6Funil = ''; redesenhar(); } });
 })();
