@@ -1,0 +1,54 @@
+/*
+ * Padrões que o painel recebia do motor do Claude e que precisam existir
+ * fora dele: fonte e texto de base, o fundo da página, o seletor
+ * (.dash-select) e o marcador de carregamento (.dash-skeleton).
+ * O visual do painel em si continua todo em painel/estilo.css, sem alteração.
+ */
+:root {
+  /* A fonte "Anthropic Sans" só carrega dentro do Claude; aqui fica a fonte do sistema. */
+  --font-anthropic-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --cds-ease-out: cubic-bezier(.22, 1, .36, 1);
+  color-scheme: dark;
+}
+
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: var(--font-anthropic-sans); background: #000; }
+body { margin: 0; min-height: 100vh; background: #000; color: #fff; line-height: inherit; }
+#dash-root { padding: var(--dash-gutter, 0); }
+
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+small { font-size: 80%; }
+ol, ul, menu { list-style: none; }
+img, svg, video, canvas { display: block; vertical-align: middle; }
+table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+button, input, select, optgroup, textarea {
+  font: inherit; font-feature-settings: inherit; font-variation-settings: inherit;
+  letter-spacing: inherit; color: inherit; border-radius: 0; background-color: transparent; opacity: 1;
+}
+button:not(:disabled) { cursor: pointer; }
+::placeholder { opacity: 1; color: color-mix(in oklab, currentColor 50%, transparent); }
+summary { display: list-item; }
+[hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+
+/* Seletor com a seta como imagem de fundo, no espaço à direita. */
+select.dash-select {
+  -webkit-appearance: none; appearance: none;
+  padding: 6px 32px 6px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23A6A6A6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+  cursor: pointer;
+}
+select.dash-select option { background-color: #0A0A0A; color: #FFFFFF; }
+
+/* Marcador de carregamento: some quando o dado chega. */
+.dash-skeleton { color: transparent !important; border-radius: 4px; background: rgba(255, 255, 255, .12); }
+@media (prefers-reduced-motion: no-preference) {
+  .dash-skeleton { animation: motor-pulso 1.2s ease-in-out infinite; }
+  @keyframes motor-pulso { 50% { opacity: .5; } }
+}
+
+.motor-falha { max-width: 640px; margin: 48px auto; padding: 0 20px; font-size: 15px; color: #D9D9D9; }
