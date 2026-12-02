@@ -314,3 +314,39 @@ dash.calc('ranking_sdr', {
       .sort((a, b) => a.pre_vendas.localeCompare(b.pre_vendas));
   },
 });
+
+dash.calc('sdr_funil', {
+  inputs: ['base'],
+  title: 'Métricas de cada pré-vendas por funil',
+  description: 'Linhas do período somadas por pré-vendas e canal (funil), com as taxas de cada funil e a participação no faturamento do próprio pré-vendas. O Farmer não tem taxas, por estar fora do funil de agendamento.',
+  fn: (base) => {
+    const n = (v) => Number(v) || 0;
+    const div = (a, b) => (b ? a / b : null);
+    const campos = ['leads', 'agendamentos', 'comparecimentos', 'pitchs', 'vendas', 'faturamento'];
+    const grupos = new Map();
+    const fatSdr = {};
+    base.forEach((r) => {
+      if (!r.pre_vendas) return;
+      const chave = `${r.pre_vendas}\u0000${r.canal}`;
+      if (!grupos.has(chave)) grupos.set(chave, {pre_vendas: r.pre_vendas, canal: r.canal, fora_funil: r.fora_funil, pitch_informado: 'sim', leads: 0, agendamentos: 0, comparecimentos: 0, pitchs: 0, vendas: 0, faturamento: 0});
+      const g = grupos.get(chave);
+      campos.forEach((k) => { g[k] += n(r[k]); });
+      if (r.pitch_informado === 'nao') g.pitch_informado = 'nao';
+      fatSdr[r.pre_vendas] = (fatSdr[r.pre_vendas] || 0) + n(r.faturamento);
+    });
+    return [...grupos.values()].map((g) => {
+      const fat = Math.round(g.faturamento * 100) / 100;
+      const taxa = (a, b) => (g.fora_funil ? null : div(a, b));
+      return {
+        ...g,
+        faturamento: fat,
+        tx_agend: taxa(g.agendamentos, g.leads),
+        tx_comparec: taxa(g.comparecimentos, g.agendamentos),
+        tx_pitch: taxa(g.pitchs, g.comparecimentos),
+        tx_fech: taxa(g.vendas, g.pitchs),
+        tx_conv: taxa(g.vendas, g.comparecimentos),
+        part_fat_sdr: div(fat, fatSdr[g.pre_vendas]),
+      };
+    }).sort((a, b) => a.pre_vendas.localeCompare(b.pre_vendas) || b.faturamento - a.faturamento || b.leads - a.leads);
+  },
+});
