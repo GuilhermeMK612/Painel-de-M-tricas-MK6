@@ -220,7 +220,7 @@
   // 03 · abas de funil + tabela por pré-vendas
   const redesenhar = () => { dash.draw('abas'); dash.draw('referencia'); dash.draw('pre-vendas-corpo'); };
   dash.draw('abas', (box) => {
-    const rows = ok('por_canal');
+    const rows = ok('funil_por_canal');
     const canais = rows ? rows.map((r) => r.canal) : [];
     if (window.mk6Funil && !canais.includes(window.mk6Funil)) window.mk6Funil = '';
     const atual = window.mk6Funil;
@@ -236,7 +236,7 @@
   const TAXAS_REF = [['tx_agend', 'Tx. Agend.'], ['tx_comparec', 'Tx. Comparec.'], ['tx_pitch', 'Tx. Pitch'], ['tx_conv', 'Tx. Conversão']];
   dash.draw('referencia', (p) => {
     const canal = window.mk6Funil;
-    const src = canal ? 'por_canal' : 'totais';
+    const src = canal ? 'funil_por_canal' : 'funil_totais';
     const rows = ok(src);
     p.replaceChildren();
     if (!rows) { p.textContent = failText(src); return; }
@@ -254,11 +254,11 @@
   const COLS_SDR = [['pre_vendas', 'txt'], ['origem', 'txt'], ['leads', 'int'], ['agendamentos', 'int'], ['comparecimentos', 'int'], ['pitchs', 'int'], ['vendas', 'int'], ['faturamento', 'brl'], ['tx_agend', 'pct'], ['tx_comparec', 'pct'], ['tx_pitch', 'pct'], ['tx_conv', 'pct'], ['part_fat_canal', 'pct'], ['part_fat_total', 'pct']];
   const COMPARA = ['tx_agend', 'tx_comparec', 'tx_pitch', 'tx_conv'];
   dash.draw('pre-vendas-corpo', (tb) => {
-    const linhas = ok('linhas');
+    const linhas = ok('funil_linhas');
     const canal = window.mk6Funil;
-    const refRows = ok(canal ? 'por_canal' : 'totais');
+    const refRows = ok(canal ? 'funil_por_canal' : 'funil_totais');
     tb.replaceChildren();
-    if (!linhas) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = COLS_SDR.length; td.className = 'x-empty'; td.textContent = failText('linhas'); return; }
+    if (!linhas) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = COLS_SDR.length; td.className = 'x-empty'; td.textContent = failText('funil_linhas'); return; }
     const ref = refRows ? (canal ? refRows.find((r) => r.canal === canal) : refRows[0]) : null;
     const nulo = (v) => (v === null ? -1 : v);
     const vis = linhas.filter((r) => !canal || r.canal === canal)
@@ -719,7 +719,7 @@
   const COMPARA_SDR = ['tx_agend', 'tx_comparec', 'tx_pitch', 'tx_fech', 'tx_conv'];
   dash.draw('sdr-funil-corpo', (tb) => {
     const rows = ok('sdr_funil');
-    const canais = ok('por_canal') || [];
+    const canais = ok('sdr_por_canal') || [];
     tb.replaceChildren();
     const vazio = (txt) => { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = COLS_SDR_FUNIL.length; td.className = 'x-empty'; td.textContent = txt; };
     if (!rows) { vazio(failText('sdr_funil')); return; }
@@ -753,6 +753,65 @@
       td.textContent = k === 'canal' ? 'Total' : fmt(t[k], f);
     });
   });
+
+  // filtros de período das seções 03 e 05: mesmo comportamento do filtro da visão geral (seção 04);
+  // os campos ficam fora de drawings e só ajustam value/hidden
+  const ligarFiltroPeriodo = (pref, chIni, chFim) => {
+    const msg = (id, show) => { document.querySelectorAll(`#${pref}-${id}`).forEach((p) => { p.hidden = !show; }); };
+    dash.draw(`${pref}-periodos-lista`, (el) => {
+      const rows = ok(`${pref}_periodos`);
+      if (!rows) {
+        el.textContent = failText(`${pref}_periodos`);
+        ['nota-topo', 'vazio', 'aviso-fora', 'aviso-contido', 'aviso-sobreposto'].forEach((id) => msg(id, false));
+        return;
+      }
+      const filtro = rows.some((r) => r.modo === 'filtro');
+      const usados = rows.filter((r) => r.situacao === 'usado');
+      el.textContent = usados.length ? usados.map((r) => `${dd(r.periodo_inicio)} → ${dd(r.periodo_fim)}`).join('  +  ') : '—';
+      msg('nota-topo', !filtro && usados.length > 0);
+      msg('vazio', filtro && !usados.length);
+      msg('aviso-fora', filtro && rows.some((r) => r.situacao === 'fora_parcial'));
+      msg('aviso-contido', filtro && rows.some((r) => r.situacao === 'contido'));
+      msg('aviso-sobreposto', usados.some((r) => r.sobreposto));
+    });
+    const inteira = (el) => !!(el && el.value && el.validity.valid);
+    const mostrar = () => {
+      const prm = dash.params() || {};
+      [[`${pref}-inicio`, chIni], [`${pref}-fim`, chFim]].forEach(([id, k]) => {
+        document.querySelectorAll(`#${id}`).forEach((el) => { if (document.activeElement !== el) el.value = prm[k] || ''; });
+      });
+    };
+    const limpar = () => { const v = {}; v[chIni] = ''; v[chFim] = ''; dash.setParams(v); };
+    const aplicar = () => {
+      const a = document.querySelector(`#${pref}-inicio`);
+      const b = document.querySelector(`#${pref}-fim`);
+      if (!a || !b) return;
+      if (!a.value && !b.value) { msg('erro-datas', false); limpar(); return; }
+      if (!inteira(a) || !inteira(b)) return;
+      if (a.value > b.value) { msg('erro-datas', true); return; }
+      msg('erro-datas', false);
+      const v = {}; v[chIni] = a.value; v[chFim] = b.value; dash.setParams(v);
+    };
+    document.querySelectorAll(`#${pref}-inicio, #${pref}-fim`).forEach((el) => {
+      el.addEventListener('change', aplicar);
+      el.addEventListener('blur', () => {
+        if (inteira(el)) return;
+        const prm = dash.params() || {};
+        const v = el.id === `${pref}-inicio` ? prm[chIni] : prm[chFim];
+        if (v) el.value = v;
+      });
+    });
+    document.querySelectorAll(`#${pref}-limpar`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll(`#${pref}-inicio, #${pref}-fim`).forEach((el) => { el.value = ''; });
+        msg('erro-datas', false);
+        limpar();
+      });
+    });
+    dash.onData(mostrar);
+  };
+  ligarFiltroPeriodo('funil', 'funil_inicio', 'funil_fim');
+  ligarFiltroPeriodo('sdr', 'sdr_inicio', 'sdr_fim');
 
   window.addEventListener('beforeprint', () => { if (window.mk6Funil) { window.mk6Funil = ''; redesenhar(); } });
 })();
