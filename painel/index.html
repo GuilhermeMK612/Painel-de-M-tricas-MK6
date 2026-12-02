@@ -117,8 +117,25 @@
     <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do período mostrado · Recebimento = valor das vendas informado por pré-vendas · ordenado pelo recebimento</p>
   </section>
 
+  <section class="x-sec" id="pre-vendas-individual">
+    <div class="x-sec-h"><span class="x-idx">05</span><h2>Pré-vendas individual</h2></div>
+    <p class="x-sub">Escolha um pré-vendas para ver as métricas dele em cada funil, no período escolhido no topo. As setas comparam cada taxa com a média do funil.</p>
+    <div class="x-tabs" id="filtro-sdr" role="tablist" aria-label="Escolha o pré-vendas" data-draw="sdr-abas" data-source="ranking_sdr"></div>
+    <p class="x-ref" id="referencia-sdr" data-draw="sdr-referencia" data-source="sdr_funil">—</p>
+    <div class="x-panel x-scroll">
+      <table class="x-table" id="tabela-sdr-funil" data-source="sdr_funil" data-row-key="pre_vendas,canal">
+        <thead><tr>
+          <th data-field="canal">Funil</th><th data-field="leads">Leads</th><th data-field="agendamentos">Agend.</th><th data-field="comparecimentos">Comparec.</th><th data-field="pitchs">Pitchs</th><th data-field="vendas">Vendas</th><th data-field="faturamento">Faturamento</th><th data-field="tx_agend">Tx. Agend.</th><th data-field="tx_comparec">Tx. Comparec.</th><th data-field="tx_pitch">Tx. Pitch</th><th data-field="tx_fech">Tx. Fech.</th><th data-field="tx_conv">Tx. Conversão</th><th data-field="part_fat_sdr">Part. no faturamento dele</th>
+        </tr></thead>
+        <tbody data-draw="sdr-funil-corpo" data-source="sdr_funil por_canal"></tbody>
+        <tfoot data-draw="sdr-funil-total" data-source="sdr_funil"></tfoot>
+      </table>
+    </div>
+    <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do funil · <span class="a">*</span> taxa acima de 100%: dado a revisar no CRM · n/i: pitch não informado · Farmer fica fora das taxas · ordenado pelo faturamento</p>
+  </section>
+
   <section class="x-sec" id="ranking">
-    <div class="x-sec-h"><span class="x-idx">05</span><h2>Ranking dos pré-vendas</h2></div>
+    <div class="x-sec-h"><span class="x-idx">06</span><h2>Ranking dos pré-vendas</h2></div>
     <p class="x-sub">Todos os canais somados, no período escolhido. Nos cartões, o ranking por pitchs e por recebimento; nas barras, passe o cursor para ver o funil completo do pré-vendas.</p>
     <div class="x-rk-grid">
       <div class="x-rk" id="ranking-sdr-pitchs">
@@ -145,19 +162,19 @@
   </section>
 
   <section class="x-sec" id="evolucao">
-    <div class="x-sec-h"><span class="x-idx">06</span><h2>Evolução por período</h2></div>
+    <div class="x-sec-h"><span class="x-idx">07</span><h2>Evolução por período</h2></div>
     <p class="x-sub">Cada coluna é um período salvo; o período escolhido no topo fica aceso. Passe o cursor para ver o funil da semana.</p>
     <div class="x-panel"><div class="x-chart" id="grafico-evolucao" data-draw="evolucao" data-source="historico"></div></div>
   </section>
 
   <section class="x-sec" id="alertas">
-    <div class="x-sec-h"><span class="x-idx">07</span><h2>Alertas automáticos</h2></div>
+    <div class="x-sec-h"><span class="x-idx">08</span><h2>Alertas automáticos</h2></div>
     <p class="x-sub">Regras que leem os números do período e apontam onde agir.</p>
     <ul class="x-alerts" id="lista-alertas" data-draw="alertas" data-source="totais por_canal por_sdr linhas"></ul>
   </section>
 
   <section class="x-sec" id="atualizar">
-    <div class="x-sec-h"><span class="x-idx">08</span><h2>Atualizar dados</h2></div>
+    <div class="x-sec-h"><span class="x-idx">09</span><h2>Atualizar dados</h2></div>
     <p class="x-sub">Lance ou corrija os números aqui. Ao salvar, o painel inteiro recalcula. Só quem pode editar o painel consegue salvar; quem só visualiza vê os números.</p>
     <div class="x-grid2 x-edit-grid">
       <div class="x-panel" id="novo-periodo">
