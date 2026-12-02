@@ -189,7 +189,7 @@
 .mk6x .x-filtro .x-btn { padding: 8px 14px; }
 .mk6x .x-filtro-k { font: 600 10.5px var(--x-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--x-red); align-self: center; margin-right: 4px; }
 .mk6x .x-ref .x-ref-n { color: var(--x-dim); margin-left: 6px; }
-.mk6x #visao-geral-pre-vendas .x-msg { margin: 0 0 10px; }
+.mk6x #visao-geral-pre-vendas .x-msg, .mk6x #pre-vendas-por-funil .x-msg, .mk6x #pre-vendas-individual .x-msg { margin: 0 0 10px; }
 @media print { .mk6x .x-filtro { display: none; } }
 
 /* meses salvos */
