@@ -29,6 +29,38 @@
   const dd = (v) => fmt(v, 'date');
   window.mk6 = {fmt, enc, encW, ok, failText, mk, markEl, dd};
 
+  // ===== ordenação das tabelas pelo clique no título da coluna =====
+  window.mk6Ordem = window.mk6Ordem || {};
+  const valorCelula = (td) => {
+    const t = (td.textContent || '').trim();
+    if (!t || t === '—' || t === 'n/i') return null;
+    const limpo = t.replace(/R\$\s?/g, '').replace(/[▲▼*%\s]/g, '').replace(/\./g, '').replace(',', '.');
+    const n = Number(limpo);
+    return Number.isFinite(n) && /\d/.test(limpo) ? n : t.toLocaleLowerCase('pt-BR');
+  };
+  const ordenarTabela = (tb) => {
+    const tabela = tb.closest('table');
+    if (!tabela) return;
+    const ths = [...tabela.querySelectorAll('thead th')];
+    const est = window.mk6Ordem[tabela.id];
+    ths.forEach((th, i) => {
+      th.classList.toggle('x-ord', true);
+      th.setAttribute('aria-sort', est && est.col === i ? (est.dir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+    if (!est) return;
+    const linhas = [...tb.rows];
+    if (linhas.length < 2 || linhas.some((tr) => tr.cells.length <= est.col)) return;
+    linhas.sort((a, b) => {
+      const x = valorCelula(a.cells[est.col]);
+      const y = valorCelula(b.cells[est.col]);
+      if (x === null && y === null) return 0;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      if (typeof x === 'number' && typeof y === 'number') return (x - y) * est.dir;
+      return String(x).localeCompare(String(y), 'pt-BR') * est.dir;
+    });
+    linhas.forEach((tr) => tb.appendChild(tr));
+  };
   // valor único marcado (KPIs, frases, chips)
   dash.draw('val', (el) => {
     const src = el.getAttribute('data-source');
@@ -203,6 +235,7 @@
         if (k === 'leads') td.style.backgroundImage = `linear-gradient(90deg, rgba(255, 255, 255, .16) ${((r.leads / maxLeads) * 100).toFixed(1)}%, transparent 0)`;
       });
     });
+    ordenarTabela(tb);
   });
   dash.draw('canais-total', (tf) => {
     const tot = ok('totais');
@@ -274,11 +307,13 @@
         if (COMPARA.includes(k) && ref && r[k] !== null && ref[k] !== null && Math.abs(r[k] - ref[k]) > 1e-9) td.classList.add(r[k] > ref[k] ? 'x-up' : 'x-down');
       });
     });
+    ordenarTabela(tb);
   });
 
   // 04 · ranking
   // 04 · visão geral por pré-vendas (todos os canais somados)
-  const COLS_GERAL = [['pre_vendas', 'txt'], ['leads', 'int'], ['agendamentos', 'int'], ['comparecimentos', 'int'], ['pitchs', 'int'], ['vendas', 'int'], ['faturamento', 'brl'], ['tx_agend', 'pct'], ['tx_comparec', 'pct'], ['tx_pitch', 'pct'], ['tx_conv', 'pct']];
+  const COLS_GERAL = [['pre_vendas', 'txt'], ['leads', 'int'], ['agendamentos', 'int'], ['comparecimentos', 'int'], ['pitchs', 'int'], ['vendas', 'int'], ['faturamento', 'brl'], ['tx_agend', 'pct'], ['tx_comparec', 'pct'], ['tx_pitch', 'pct'], ['tx_conv', 'pct'], ['no_shows', 'int'], ['tx_noshow', 'pct'], ['reagendamentos', 'int'], ['desmarcadas', 'int']];
+  const COLS_DIARIO = ['no_shows', 'tx_noshow', 'reagendamentos', 'desmarcadas'];
   dash.draw('geral-sdr-corpo', (tb) => {
     const rows0 = ok('geral_sdr');
     const tot = ok('geral_totais');
@@ -287,17 +322,21 @@
     const ref = tot && tot.length ? tot[0] : null;
     const rows = rows0.slice().sort((a, b) => b.faturamento - a.faturamento || b.vendas - a.vendas || b.leads - a.leads);
     const maxLeads = d3.max(rows, (r) => r.leads) || 1;
+    const diarioSdr = ok('geral_diario_sdr') || [];
     rows.forEach((r) => {
       const tr = tb.insertRow();
       tr.setAttribute('data-key', enc(r.pre_vendas));
+      const dia = diarioSdr.find((x) => x.pre_vendas === r.pre_vendas);
       COLS_GERAL.forEach(([k, f]) => {
         const td = tr.insertCell();
+        if (COLS_DIARIO.includes(k)) { td.textContent = dia ? fmt(dia[k], f) : '—'; return; }
         td.textContent = fmt(r[k], f);
         if (k === 'leads') td.style.backgroundImage = `linear-gradient(90deg, rgba(255, 255, 255, .16) ${((r.leads / maxLeads) * 100).toFixed(1)}%, transparent 0)`;
         if (f === 'pct' && r[k] !== null && r[k] > 1) { td.classList.add('x-flag'); return; }
         if (COMPARA.includes(k) && ref && r[k] !== null && ref[k] !== null && Math.abs(r[k] - ref[k]) > 1e-9) td.classList.add(r[k] > ref[k] ? 'x-up' : 'x-down');
       });
     });
+    ordenarTabela(tb);
   });
   dash.draw('geral-sdr-total', (tf) => {
     const tot = ok('geral_totais');
@@ -305,9 +344,17 @@
     tf.replaceChildren();
     if (!tot || !tot.length || !rows || !rows.length) return;
     const tr = tf.insertRow();
+    const diarioSdr = ok('geral_diario_sdr') || [];
+    const somaD = (k) => diarioSdr.reduce((acc, x) => acc + (Number(x[k]) || 0), 0);
     COLS_GERAL.forEach(([k, f]) => {
       const td = tr.insertCell();
       if (k === 'pre_vendas') { td.textContent = 'Total'; return; }
+      if (COLS_DIARIO.includes(k)) {
+        if (!diarioSdr.length) { td.textContent = '—'; return; }
+        if (k === 'tx_noshow') { const ns = somaD('no_shows'); const cp = somaD('comparecimentos'); td.textContent = fmt(ns + cp ? ns / (ns + cp) : null, 'pct'); return; }
+        td.textContent = fmt(somaD(k), f);
+        return;
+      }
       td.textContent = fmt(tot[0][k], f);
       markEl(td, 'geral_totais', k, 0);
     });
@@ -739,6 +786,7 @@
         if (COMPARA_SDR.includes(k) && ref && r[k] !== null && ref[k] !== null && ref[k] !== undefined && Math.abs(r[k] - ref[k]) > 1e-9) td.classList.add(r[k] > ref[k] ? 'x-up' : 'x-down');
       });
     });
+    ordenarTabela(tb);
   });
   dash.draw('sdr-funil-total', (tf) => {
     const rows = ok('sdr_funil');
@@ -812,6 +860,303 @@
   };
   ligarFiltroPeriodo('funil', 'funil_inicio', 'funil_fim');
   ligarFiltroPeriodo('sdr', 'sdr_inicio', 'sdr_fim');
+
+  const CORPO_DA_TABELA = {'tabela-canais': 'canais-corpo', 'tabela-pre-vendas': 'pre-vendas-corpo', 'tabela-geral-pre-vendas': 'geral-sdr-corpo', 'tabela-sdr-funil': 'sdr-funil-corpo'};
+  Object.entries(CORPO_DA_TABELA).forEach(([id, corpo]) => {
+    document.querySelectorAll(`#${id} thead th`).forEach((th, i) => {
+      th.tabIndex = 0;
+      const clicar = () => {
+        const est = window.mk6Ordem[id];
+        const primeiroTexto = i === 0 || (id === 'tabela-pre-vendas' && i === 1);
+        window.mk6Ordem[id] = est && est.col === i ? {col: i, dir: -est.dir} : {col: i, dir: primeiroTexto ? 1 : -1};
+        dash.draw(corpo);
+      };
+      th.addEventListener('click', clicar);
+      th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clicar(); } });
+    });
+  });
+  document.querySelectorAll('#btn-extras-03').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = document.querySelector('#tabela-pre-vendas');
+      if (!t) return;
+      const mostrar = t.classList.contains('x-sem-extras');
+      t.classList.toggle('x-sem-extras', !mostrar);
+      btn.setAttribute('aria-pressed', String(mostrar));
+      btn.classList.toggle('is-on', mostrar);
+    });
+  });
+  // ===== 8 · frase do topo =====
+  dash.draw('resumo', (el) => {
+    const p = (ok('periodo_atual') || [])[0];
+    const t = (ok('totais') || [])[0];
+    const canais = ok('por_canal') || [];
+    el.replaceChildren();
+    if (!p || !t) { el.textContent = '—'; return; }
+    const b = (txt, cls) => mk('b', cls || '', txt);
+    const tx = (s0) => document.createTextNode(s0);
+    const caixa = Number(p.caixa_coletado) || 0;
+    el.append(tx('De '), b(dd(p.periodo_inicio)), tx(' a '), b(dd(p.periodo_fim)), tx(', '));
+    if (caixa > 0 || t.vendas > 0) {
+      el.append(tx('a operação coletou '), b(fmt(caixa, 'brl'), 'x-hl'));
+      if (Math.abs(caixa - (t.faturamento || 0)) > 0.005) el.append(tx(' ('), b(fmt(t.faturamento, 'brl')), tx(' atribuídos aos pré-vendas)'));
+      el.append(tx(' em '), b(fmt(t.vendas, 'int')), tx(t.vendas === 1 ? ' venda' : ' vendas'), tx(', a partir de '), b(fmt(t.leads, 'int')), tx(' leads. '));
+    } else {
+      el.append(tx('a operação recebeu '), b(fmt(t.leads, 'int')), tx(' leads e ainda não tem vendas no período. '));
+    }
+    const top = canais.find((c) => (c.faturamento || 0) > 0);
+    if (top) el.append(tx('O canal que mais faturou foi '), b(top.canal), tx(', e a '));
+    else el.append(tx('Ainda não há caixa atribuído a nenhum canal; a '));
+    el.append(tx('conversão de reunião em venda ficou em '), b(fmt(t.tx_conv, 'pct')), tx('.'));
+  });
+
+  // ===== 3 · nota do caixa total =====
+  dash.draw('caixa-nota', (el) => {
+    const p = (ok('periodo_atual') || [])[0];
+    const t = (ok('totais') || [])[0];
+    if (!p || !t) { el.textContent = 'recebido no período'; return; }
+    const dif = Math.round(((Number(p.caixa_coletado) || 0) - (t.faturamento || 0)) * 100) / 100;
+    el.replaceChildren();
+    if (dif > 0) el.append(mk('b', '', fmt(dif, 'brl')), document.createTextNode(' sem pré-vendas atribuído'));
+    else el.textContent = 'recebido no período';
+  });
+
+  // ===== 1 · comparação com o mês anterior no mesmo ponto =====
+  dash.draw('delta', (el) => {
+    const c = (ok('comparativo') || [])[0];
+    const k = el.getAttribute('data-campo');
+    el.replaceChildren();
+    el.className = 'x-delta';
+    if (!c || !c.tem_anterior) return;
+    const v = c[`var_${k}`];
+    if (v === null || v === undefined) {
+      el.textContent = `antes: ${fmt(c[`ant_${k}`], k === 'faturamento' ? 'brl' : 'int')}`;
+      return;
+    }
+    el.classList.add(v >= 0 ? 'x-sobe' : 'x-desce');
+    el.textContent = `${v >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(v) * 100)}% vs ${c.rotulo_anterior}`;
+  });
+  dash.draw('comparativo-nota', (el) => {
+    const c = (ok('comparativo') || [])[0];
+    if (!c) { el.textContent = ''; el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = c.tem_anterior
+      ? `Setas nos cartões: ${c.rotulo_atual} comparado com ${c.rotulo_anterior}, os mesmos dias do mês anterior, pelos dados diários do CRM. Dados até ${dd(c.ate)}.`
+      : `Dados diários do CRM até ${dd(c.ate)}. Sem dados do mês anterior para comparar.`;
+  });
+
+  // ===== 2 · metas e ritmo =====
+  const barraMeta = (m, compacta) => {
+    const box = mk('div', compacta ? 'x-meta x-meta-c' : 'x-meta');
+    const topo = mk('div', 'x-meta-top');
+    topo.append(mk('span', 'x-meta-nome', m.escopo === 'empresa' ? 'Empresa' : m.pre_vendas));
+    const st = mk('span', 'x-meta-st');
+    if (m.diferenca !== null) {
+      const frente = m.diferenca >= 0;
+      st.classList.add(frente ? 'x-sobe' : 'x-desce');
+      st.textContent = `${fmt(Math.abs(m.diferenca), 'brl')} ${frente ? 'à frente' : 'atrás'} do ritmo`;
+    }
+    topo.append(st);
+    box.append(topo);
+    const trilho = mk('div', 'x-meta-trilho');
+    const pct = Math.max(0, Math.min(1, m.pct || 0));
+    const fill = mk('div', 'x-meta-fill'); fill.style.width = `${(pct * 100).toFixed(1)}%`;
+    trilho.append(fill);
+    if (m.esperado !== null && m.alvo) { const mark = mk('div', 'x-meta-mark'); mark.style.left = `${Math.min(100, (m.esperado / m.alvo) * 100).toFixed(1)}%`; mark.title = `Deveria estar em ${fmt(m.esperado, 'brl')}`; trilho.append(mark); }
+    box.append(trilho);
+    const nums = mk('div', 'x-meta-nums');
+    const item = (rot, val) => { const s0 = mk('span'); s0.append(document.createTextNode(`${rot} `), mk('b', '', val)); return s0; };
+    nums.append(item('Realizado', fmt(m.realizado, 'brl')), item('Meta', fmt(m.alvo, 'brl')), item('Deveria estar', fmt(m.esperado, 'brl')), item('Projeção do mês', fmt(m.projecao, 'brl')));
+    if (!compacta) nums.append(item('Falta', `${fmt(m.falta, 'brl')} em ${m.du_restantes} dias úteis`));
+    box.append(nums);
+    return box;
+  };
+  dash.draw('metas', (el) => {
+    const rows = ok('metas_periodo');
+    el.replaceChildren();
+    if (!rows) { el.append(mk('p', 'x-empty', failText('metas_periodo'))); return; }
+    if (!rows.length) { el.append(mk('p', 'x-empty', 'Sem metas cadastradas para este período.')); return; }
+    const emp = rows.find((r) => r.escopo === 'empresa');
+    if (emp) el.append(barraMeta(emp, false));
+    const pessoas = rows.filter((r) => r.escopo !== 'empresa');
+    if (pessoas.length) {
+      const grade = mk('div', 'x-metas-grade');
+      pessoas.forEach((m) => grade.append(barraMeta(m, true)));
+      el.append(grade);
+    }
+    const r0 = rows[0];
+    el.append(mk('p', 'x-meta-rodape', `Metas de caixa do CRM. Dados até ${dd(r0.ate)}: ${r0.du_passados} de ${r0.du_total} dias úteis (segunda a sexta, sem contar feriados). A linha branca na barra marca onde deveria estar hoje.`));
+  });
+
+  // ===== 4 · cartão do pré-vendas (seção 05) =====
+  dash.draw('sdr-cartao', (el) => {
+    const rows = ok('sdr_funil');
+    el.replaceChildren();
+    if (!rows) { el.append(mk('p', 'x-empty', failText('sdr_funil'))); return; }
+    const nome = sdrAtual();
+    const meus = rows.filter((r) => r.pre_vendas === nome);
+    if (!nome || !meus.length) { el.hidden = true; return; }
+    el.hidden = false;
+    const t = sdrTotal(meus);
+    const grade = mk('div', 'x-cartao-grade');
+    // funil visual
+    const funil = mk('div', 'x-mini-funil');
+    funil.append(mk('h4', '', `Funil de ${nome}`));
+    const etapas = [['Leads', t.leads, null], ['Agendamentos', t.agendamentos, t.tx_agend], ['Comparecimentos', t.comparecimentos, t.tx_comparec], ['Pitchs', t.pitchs, t.tx_pitch], ['Vendas', t.vendas, t.tx_fech]];
+    const base = Math.max(1, t.leads, t.agendamentos);
+    etapas.forEach(([rot, v, taxa]) => {
+      const linha = mk('div', 'x-mf-linha');
+      linha.append(mk('span', 'x-mf-rot', rot));
+      const tr0 = mk('div', 'x-mf-trilho'); const b0 = mk('div', 'x-mf-barra'); b0.style.width = `${Math.max(v > 0 ? 2 : 0, (v / base) * 100).toFixed(1)}%`; tr0.append(b0);
+      linha.append(tr0, mk('span', 'x-mf-v', fmt(v, 'int')), mk('span', 'x-mf-tx', taxa === null ? '' : fmt(taxa, 'pct')));
+      funil.append(linha);
+    });
+    grade.append(funil);
+    // destaques
+    const lado = mk('div', 'x-cartao-lado');
+    const canais = ok('sdr_por_canal') || [];
+    const elegiveis = meus.filter((r) => !r.fora_funil && r.leads >= 5 && r.tx_agend !== null);
+    const destaque = (rot, r) => { const d = mk('div', 'x-dest'); d.append(mk('span', 'x-dest-k', rot)); if (!r) { d.append(mk('span', 'x-dest-v', '—')); return d; } d.append(mk('span', 'x-dest-v', r.canal)); const ref = canais.find((c) => c.canal === r.canal); d.append(mk('span', 'x-dest-s', `agendamento ${fmt(r.tx_agend, 'pct')} · média do funil ${ref ? fmt(ref.tx_agend, 'pct') : '—'}`)); return d; };
+    if (elegiveis.length) {
+      const ord = elegiveis.slice().sort((a, b) => b.tx_agend - a.tx_agend);
+      lado.append(destaque('Funil mais forte', ord[0]));
+      lado.append(destaque('Funil mais fraco', ord.length > 1 ? ord[ord.length - 1] : null));
+    } else {
+      lado.append(mk('p', 'x-empty', 'Funil mais forte e mais fraco aparecem a partir de 5 leads no funil.'));
+    }
+    const dia = (ok('sdr_diario') || []).find((x) => x.pre_vendas === nome);
+    const ns = mk('div', 'x-dest');
+    ns.append(mk('span', 'x-dest-k', 'No-show · reagendamentos · desmarcadas'));
+    ns.append(mk('span', 'x-dest-v', dia ? `${fmt(dia.no_shows, 'int')} · ${fmt(dia.reagendamentos, 'int')} · ${fmt(dia.desmarcadas, 'int')}` : '—'));
+    ns.append(mk('span', 'x-dest-s', dia ? `% no-show ${fmt(dia.tx_noshow, 'pct')} · dados diários do CRM` : 'sem dados diários do CRM no período'));
+    lado.append(ns);
+    const meta = (ok('metas_periodo') || []).find((m) => m.escopo !== 'empresa' && m.pre_vendas === nome);
+    if (meta) { const mt = mk('div', 'x-dest'); mt.append(mk('span', 'x-dest-k', 'Meta de caixa do mês (período do topo)')); mt.append(barraMeta(meta, true)); lado.append(mt); }
+    grade.append(lado);
+    el.append(grade);
+  });
+
+  // ===== 9 · evolução dia a dia =====
+  dash.draw('evolucao-diaria', (el) => {
+    const rows = ok('diario_periodo');
+    el.replaceChildren();
+    if (!rows) { el.append(mk('p', 'x-empty', failText('diario_periodo'))); return; }
+    if (!rows.length) { el.append(mk('p', 'x-empty', 'Sem dados diários do CRM para o período escolhido no topo.')); return; }
+    const leg = mk('div', 'x-evo-legend');
+    const item = (txt, cor, alto) => { const s0 = mk('span', '', txt); const i0 = mk('i'); i0.style.background = cor; if (alto) i0.style.height = alto; s0.prepend(i0); return s0; };
+    leg.append(item('Leads', 'rgba(255, 255, 255, .28)'), item('Agendamentos', '#E8152E', '3px'), item('Comparecimentos', '#FFFFFF', '3px'), item('Dia com venda', '#FF6B78'));
+    el.append(leg);
+    const W = Math.max(280, el.clientWidth);
+    const H = 230, top = 18, base = H - 34, esq = 34;
+    const per = (ok('periodo_atual') || [])[0];
+    const totalDias = per ? Math.round((Date.parse(`${per.periodo_fim}T12:00:00Z`) - Date.parse(`${per.periodo_inicio}T12:00:00Z`)) / 864e5) + 1 : rows.length;
+    const n = Math.max(rows.length, Math.min(62, totalDias));
+    const slot = (W - esq - 8) / n;
+    const maxL = d3.max(rows, (r) => Math.max(r.leads, r.agendamentos, r.comparecimentos)) || 1;
+    const y = (v) => base - ((base - top) * v) / maxL;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Leads, agendamentos e comparecimentos por dia');
+    const ticks = d3.ticks(0, maxL, 4);
+    ticks.forEach((tk) => {
+      svg.append('line').attr('x1', esq).attr('x2', W - 8).attr('y1', y(tk)).attr('y2', y(tk)).attr('stroke', 'rgba(255, 255, 255, .08)');
+      svg.append('text').attr('x', esq - 6).attr('y', y(tk) + 4).attr('text-anchor', 'end').attr('class', 'x-evo-x').text(fmt(tk, 'int'));
+    });
+    const cx = (i) => esq + slot * i + slot / 2;
+    const bw = Math.max(3, Math.min(26, slot * 0.6));
+    rows.forEach((r, i) => {
+      svg.append('rect').attr('x', cx(i) - bw / 2).attr('y', y(r.leads)).attr('width', bw).attr('height', Math.max(0, base - y(r.leads))).attr('rx', 3).attr('fill', 'rgba(255, 255, 255, .22)');
+      if (r.vendas > 0) svg.append('circle').attr('cx', cx(i)).attr('cy', top - 6).attr('r', 4).attr('fill', '#FF6B78');
+    });
+    const passo = Math.ceil(n / 16);
+    const dia0 = per ? per.periodo_inicio : rows[0].data;
+    for (let i = 0; i < n; i += 1) {
+      if (i % passo !== 0 && i !== n - 1) continue;
+      const d0 = new Date(`${dia0}T12:00:00Z`); d0.setUTCDate(d0.getUTCDate() + i);
+      svg.append('text').attr('x', cx(i)).attr('y', base + 16).attr('text-anchor', 'middle').attr('class', 'x-evo-x').text(d0.toISOString().slice(8, 10));
+    }
+    const linha = (k, cor) => {
+      const ln = d3.line().x((_, i) => cx(i)).y((r) => y(r[k]));
+      svg.append('path').attr('d', ln(rows)).attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 2.2);
+      rows.forEach((r, i) => svg.append('circle').attr('cx', cx(i)).attr('cy', y(r[k])).attr('r', n > 20 ? 2 : 3).attr('fill', cor));
+    };
+    if (rows.length < n) {
+      const xu = cx(rows.length - 1) + slot / 2;
+      svg.append('line').attr('x1', xu).attr('x2', xu).attr('y1', top).attr('y2', base).attr('stroke', 'rgba(255, 255, 255, .35)').attr('stroke-dasharray', '3 4');
+      svg.append('text').attr('x', xu + 6).attr('y', top + 10).attr('class', 'x-evo-x').text(`dados até ${dd(rows[rows.length - 1].data)}`);
+    }
+    linha('agendamentos', '#E8152E');
+    linha('comparecimentos', '#FFFFFF');
+    svg.append('line').attr('x1', esq).attr('x2', W - 8).attr('y1', base).attr('y2', base).attr('stroke', 'rgba(255, 255, 255, .28)');
+    const tip = mk('div', 'x-tip'); tip.hidden = true; el.append(tip);
+    rows.forEach((r, i) => {
+      svg.append('rect').attr('x', esq + slot * i).attr('y', 0).attr('width', slot).attr('height', H).attr('fill', 'transparent')
+        .on('mousemove', (event) => {
+          tip.replaceChildren(mk('strong', '', dd(r.data)),
+            mk('div', '', `Leads ${fmt(r.leads, 'int')} · Agend. ${fmt(r.agendamentos, 'int')} · Comparec. ${fmt(r.comparecimentos, 'int')}`),
+            mk('div', '', `Pitchs ${fmt(r.pitchs, 'int')} · Vendas ${fmt(r.vendas, 'int')} · Caixa ${fmt(r.faturamento, 'brl')}`),
+            mk('div', '', `No-show ${fmt(r.no_shows, 'int')} · Reagend. ${fmt(r.reagendamentos, 'int')} · Desmarc. ${fmt(r.desmarcadas, 'int')}`));
+          tip.hidden = false;
+          const box = el.getBoundingClientRect();
+          let x = event.clientX - box.left + 14;
+          if (x + 260 > box.width) x = Math.max(0, event.clientX - box.left - 270);
+          tip.style.left = `${x}px`;
+          tip.style.top = `${event.clientY - box.top + 14}px`;
+        })
+        .on('mouseleave', () => { tip.hidden = true; });
+    });
+  });
+
+  // ===== 6 · modo apresentação e PDF =====
+  const apres = {on: false, i: 0, slides: [], escondidos: []};
+  const montarSlides = () => {
+    const blocoTopo = ['#titulo', '#indicadores', '.x-comp-nota', '#metas-mes'].map((q) => document.querySelector(q)).filter(Boolean);
+    const secoes = [...document.querySelectorAll('#painel > section.x-sec')].filter((s0) => s0.id !== 'atualizar');
+    return [blocoTopo].concat(secoes.map((s0) => [s0]));
+  };
+  dash.draw('apres-contador', (el) => { el.textContent = apres.on ? `${apres.i + 1} / ${apres.slides.length}` : '—'; });
+  const mostrarSlide = (i) => {
+    apres.i = Math.max(0, Math.min(apres.slides.length - 1, i));
+    const vis = new Set(apres.slides[apres.i]);
+    apres.slides.flat().forEach((e) => { e.hidden = !vis.has(e); });
+    dash.draw('apres-contador');
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new Event('resize'));
+  };
+  const entrarApres = () => {
+    const painel = document.querySelector('#painel');
+    if (!painel) return;
+    apres.slides = montarSlides();
+    apres.escondidos = ['#meses-salvos', '.x-defs'].map((q) => document.querySelector(q)).filter((e) => e && !e.hidden);
+    apres.escondidos.forEach((e) => { e.hidden = true; });
+    apres.on = true;
+    painel.classList.add('x-apresentando');
+    document.querySelectorAll('#apres-nav').forEach((n0) => { n0.hidden = false; });
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    mostrarSlide(0);
+  };
+  const sairApres = () => {
+    if (!apres.on) return;
+    apres.on = false;
+    apres.slides.flat().forEach((e) => { e.hidden = false; });
+    apres.escondidos.forEach((e) => { e.hidden = false; });
+    document.querySelector('#painel')?.classList.remove('x-apresentando');
+    document.querySelectorAll('#apres-nav').forEach((n0) => { n0.hidden = true; });
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    dash.draw('apres-contador');
+    window.dispatchEvent(new Event('resize'));
+  };
+  document.querySelectorAll('#btn-apresentar').forEach((b0) => b0.addEventListener('click', entrarApres));
+  document.querySelectorAll('#apres-ant').forEach((b0) => b0.addEventListener('click', () => mostrarSlide(apres.i - 1)));
+  document.querySelectorAll('#apres-prox').forEach((b0) => b0.addEventListener('click', () => mostrarSlide(apres.i + 1)));
+  document.querySelectorAll('#apres-sair').forEach((b0) => b0.addEventListener('click', sairApres));
+  document.addEventListener('keydown', (e) => {
+    if (!apres.on) return;
+    const alvo = e.target;
+    if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); mostrarSlide(apres.i + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); mostrarSlide(apres.i - 1); }
+    else if (e.key === 'Escape') sairApres();
+  });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && apres.on) sairApres(); });
+  document.querySelectorAll('#btn-pdf').forEach((b0) => b0.addEventListener('click', () => { sairApres(); setTimeout(() => window.print(), 50); }));
 
   window.addEventListener('beforeprint', () => { if (window.mk6Funil) { window.mk6Funil = ''; redesenhar(); } });
 })();
