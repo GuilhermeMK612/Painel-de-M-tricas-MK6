@@ -22,7 +22,11 @@
   var FONTES = {
     periodos: 'dados/periodos.json',
     linhas_salvas: 'dados/linhas.json',
+    diario: 'dados/diario.json',
+    metas: 'dados/metas.json',
   };
+  // Fontes que podem faltar sem travar o painel (se o arquivo não existir, ficam vazias).
+  var OPCIONAIS = {diario: true, metas: true};
   var ARQUIVO_PARAMS = 'dados/params.json';
   var ARQUIVO_CONFIG = 'config.json';
   // Coleção do banco (como o painel chama) → fonte de dados do painel
@@ -489,12 +493,15 @@
       ids.forEach(function (id, i) { dados[id] = (Array.isArray(lista[i]) ? lista[i] : []).slice().sort(porId); });
       return dados;
     }
+    function opcional(id, promessa) {
+      return OPCIONAIS[id] ? promessa.catch(function () { return []; }) : promessa;
+    }
     function arquivos() {
-      return Promise.all(ids.map(function (id) { return lerJson(FONTES[id]); })).then(juntar);
+      return Promise.all(ids.map(function (id) { return opcional(id, lerJson(FONTES[id])); })).then(juntar);
     }
     if (!repo) return arquivos();
     var token = lerToken();
-    return Promise.all(ids.map(function (id) { return lerArquivoRepo(FONTES[id], repo.branch, token); })).then(juntar, function (e) {
+    return Promise.all(ids.map(function (id) { return opcional(id, lerArquivoRepo(FONTES[id], repo.branch, token)); })).then(juntar, function (e) {
       if (e && e.status === 401) guardarToken('');
       console.warn('[painel] leitura pela API do GitHub falhou; usando os arquivos do site.', e);
       return arquivos();
