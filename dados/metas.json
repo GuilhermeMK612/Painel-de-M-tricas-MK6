@@ -1,0 +1,50 @@
+[
+ {
+  "id": "2026-12-01_2026-12-31~Franklin",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "pre_vendas",
+  "pre_vendas": "Franklin",
+  "metrica": "caixa",
+  "alvo": 70000
+ },
+ {
+  "id": "2026-12-01_2026-12-31~Gregory",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "pre_vendas",
+  "pre_vendas": "Gregory",
+  "metrica": "caixa",
+  "alvo": 50000
+ },
+ {
+  "id": "2026-12-01_2026-12-31~José Gilmar",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "pre_vendas",
+  "pre_vendas": "José Gilmar",
+  "metrica": "caixa",
+  "alvo": 30000
+ },
+ {
+  "id": "2026-12-01_2026-12-31~João Sávio",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "pre_vendas",
+  "pre_vendas": "João Sávio",
+  "metrica": "caixa",
+  "alvo": 90000
+ },
+ {
+  "id": "2026-12-01_2026-12-31~Sophia",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "pre_vendas",
+  "pre_vendas": "Sophia",
+  "metrica": "caixa",
+  "alvo": 90000
+ },
+ {
+  "id": "2026-12-01_2026-12-31~empresa",
+  "periodo": "2026-12-01_2026-12-31",
+  "escopo": "empresa",
+  "pre_vendas": "",
+  "metrica": "caixa",
+  "alvo": 70000
+ }
+]
