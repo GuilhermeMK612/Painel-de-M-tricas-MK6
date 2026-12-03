@@ -8,6 +8,8 @@
       <label class="x-period x-select-wrap" id="periodo"><span class="x-pulse" aria-hidden="true"></span><span class="x-period-k">Período</span>
         <select class="dash-select x-select" data-draw="seletor-periodo" data-source="periodos" aria-label="Período"></select>
       </label>
+      <button type="button" class="x-btn x-btn-ghost" id="btn-apresentar" title="Tela cheia, uma seção por vez. Setas do teclado para navegar, Esc para sair.">Apresentar</button>
+      <button type="button" class="x-btn x-btn-ghost" id="btn-pdf">Exportar PDF</button>
       <a class="x-btn" href="#atualizar" id="ir-atualizar">Atualizar dados</a>
     </div>
   </header>
@@ -35,17 +37,25 @@
   <div id="titulo">
     <p class="x-eyebrow">Operação de pré-vendas · Reunião de diretoria</p>
     <h1 class="x-title">Painel de Métricas Comerciais</h1>
-    <p class="x-lead" id="resumo">De <b class="dash-skeleton" data-draw="val" data-source="periodo_atual" data-field="periodo_inicio" data-row="0" data-fmt="date">—</b> a <b class="dash-skeleton" data-draw="val" data-source="periodo_atual" data-field="periodo_fim" data-row="0" data-fmt="date">—</b>, a operação faturou <b class="x-hl dash-skeleton" data-draw="val" data-source="totais" data-field="faturamento" data-row="0" data-fmt="brl">—</b> em <b class="dash-skeleton" data-draw="val" data-source="totais" data-field="vendas" data-row="0" data-fmt="int">—</b> vendas, a partir de <b class="dash-skeleton" data-draw="val" data-source="totais" data-field="leads" data-row="0" data-fmt="int">—</b> leads. O canal que mais faturou foi <b class="dash-skeleton" data-draw="val" data-source="por_canal" data-field="canal" data-row="0" data-fmt="txt">—</b>, e a conversão de reunião em venda ficou em <b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_conv" data-row="0" data-fmt="pct">—</b>.</p>
+    <p class="x-lead" id="resumo" data-draw="resumo" data-source="periodo_atual totais por_canal">—</p>
   </div>
 
   <section class="x-kpis" id="indicadores" aria-label="Indicadores do período">
-    <article class="x-kpi" id="kpi-leads"><span class="x-k">Leads</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="leads" data-row="0" data-fmt="int">—</span><span class="x-s">base do funil</span></article>
-    <article class="x-kpi" id="kpi-agendamentos"><span class="x-k">Agendamentos</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="agendamentos" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_agend" data-row="0" data-fmt="pct">—</b> dos leads</span></article>
-    <article class="x-kpi" id="kpi-comparecimentos"><span class="x-k">Comparecimentos</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="comparecimentos" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_comparec" data-row="0" data-fmt="pct">—</b> dos agendados</span></article>
-    <article class="x-kpi" id="kpi-pitchs"><span class="x-k">Pitchs</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="pitchs" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_pitch" data-row="0" data-fmt="pct">—</b> das reuniões</span></article>
-    <article class="x-kpi" id="kpi-vendas"><span class="x-k">Vendas</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="vendas" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_fech" data-row="0" data-fmt="pct">—</b> dos pitchs</span></article>
-    <article class="x-kpi x-money" id="kpi-faturamento"><span class="x-k">Faturamento</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="faturamento" data-row="0" data-fmt="brl">—</span><span class="x-s">ticket médio <b class="dash-skeleton" data-draw="val" data-source="totais" data-field="ticket" data-row="0" data-fmt="brl">—</b></span></article>
-    <article class="x-kpi x-money" id="kpi-caixa"><span class="x-k">Caixa coletado</span><span class="x-v dash-skeleton" data-draw="val" data-source="periodo_atual" data-field="caixa_coletado" data-row="0" data-fmt="brl">—</span><span class="x-s">recebido no período</span></article>
+    <article class="x-kpi" id="kpi-leads"><span class="x-k">Leads</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="leads" data-row="0" data-fmt="int">—</span><span class="x-s">base do funil</span><span class="x-delta" data-draw="delta" data-campo="leads" data-source="comparativo"></span></article>
+    <article class="x-kpi" id="kpi-agendamentos"><span class="x-k">Agendamentos</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="agendamentos" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_agend" data-row="0" data-fmt="pct">—</b> dos leads</span><span class="x-delta" data-draw="delta" data-campo="agendamentos" data-source="comparativo"></span></article>
+    <article class="x-kpi" id="kpi-comparecimentos"><span class="x-k">Comparecimentos</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="comparecimentos" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_comparec" data-row="0" data-fmt="pct">—</b> dos agendados</span><span class="x-delta" data-draw="delta" data-campo="comparecimentos" data-source="comparativo"></span></article>
+    <article class="x-kpi" id="kpi-pitchs"><span class="x-k">Pitchs</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="pitchs" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_pitch" data-row="0" data-fmt="pct">—</b> das reuniões</span><span class="x-delta" data-draw="delta" data-campo="pitchs" data-source="comparativo"></span></article>
+    <article class="x-kpi" id="kpi-vendas"><span class="x-k">Vendas</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="vendas" data-row="0" data-fmt="int">—</span><span class="x-s"><b class="dash-skeleton" data-draw="val" data-source="totais" data-field="tx_fech" data-row="0" data-fmt="pct">—</b> dos pitchs</span><span class="x-delta" data-draw="delta" data-campo="vendas" data-source="comparativo"></span></article>
+    <article class="x-kpi x-money" id="kpi-faturamento"><span class="x-k">Caixa atribuído</span><span class="x-v dash-skeleton" data-draw="val" data-source="totais" data-field="faturamento" data-row="0" data-fmt="brl">—</span><span class="x-s">aos pré-vendas · ticket médio <b class="dash-skeleton" data-draw="val" data-source="totais" data-field="ticket" data-row="0" data-fmt="brl">—</b></span><span class="x-delta" data-draw="delta" data-campo="faturamento" data-source="comparativo"></span></article>
+    <article class="x-kpi x-money" id="kpi-caixa"><span class="x-k">Caixa total</span><span class="x-v dash-skeleton" data-draw="val" data-source="periodo_atual" data-field="caixa_coletado" data-row="0" data-fmt="brl">—</span><span class="x-s" data-draw="caixa-nota" data-source="periodo_atual totais">recebido no período</span></article>
+  </section>
+  <p class="x-comp-nota" data-draw="comparativo-nota" data-source="comparativo"></p>
+
+  <section class="x-metas" id="metas-mes" aria-label="Metas de caixa do mês">
+    <div class="x-panel">
+      <h3>Meta de caixa do mês · ritmo por dias úteis</h3>
+      <div data-draw="metas" data-source="metas_periodo"></div>
+    </div>
   </section>
 
   <section class="x-sec" id="estrutura">
@@ -90,16 +100,17 @@
     <p class="x-msg x-info" id="funil-aviso-contido" hidden>Um período que já está dentro de outro período mostrado não é somado de novo, para não contar em dobro.</p>
     <p class="x-msg x-err" id="funil-aviso-sobreposto" hidden>Há períodos mostrados que se cruzam em parte: confira se algum número não foi somado em dobro.</p>
     <div class="x-tabs" id="filtro-funil" role="tablist" aria-label="Escolha o funil" data-draw="abas" data-source="funil_por_canal"></div>
+    <div class="x-tbl-acoes"><button type="button" class="x-btn x-btn-ghost" id="btn-extras-03" aria-pressed="false">Mostrar participação no faturamento</button><span class="x-tbl-dica">Clique no título de uma coluna para ordenar.</span></div>
     <p class="x-ref" id="referencia-funil" data-draw="referencia" data-source="funil_totais funil_por_canal">—</p>
     <div class="x-panel x-scroll">
-      <table class="x-table x-two" id="tabela-pre-vendas" data-source="funil_linhas" data-row-key="pre_vendas,origem">
+      <table class="x-table x-two x-sem-extras" id="tabela-pre-vendas" data-source="funil_linhas" data-row-key="pre_vendas,origem">
         <thead><tr>
           <th data-field="pre_vendas">Pré-vendas</th><th data-field="origem">Origem</th><th data-field="leads">Leads</th><th data-field="agendamentos">Agend.</th><th data-field="comparecimentos">Comparec.</th><th data-field="pitchs">Pitchs</th><th data-field="vendas">Vendas</th><th data-field="faturamento">Faturamento</th><th data-field="tx_agend">Tx. Agend.</th><th data-field="tx_comparec">Tx. Comparec.</th><th data-field="tx_pitch">Tx. Pitch</th><th data-field="tx_conv">Tx. Conversão</th><th data-field="part_fat_canal">Part. no canal</th><th data-field="part_fat_total">Part. no total</th>
         </tr></thead>
         <tbody data-draw="pre-vendas-corpo"></tbody>
       </table>
     </div>
-    <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do funil · <span class="a">*</span> taxa acima de 100%: dado a revisar no CRM · n/i: pitch não informado · ordenado pela taxa de conversão</p>
+    <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do funil · <span class="a">*</span> taxa acima de 100%: dado a revisar no CRM · n/i: pitch não informado · ordenado pela taxa de conversão (clique no título de uma coluna para mudar)</p>
   </section>
 
   <section class="x-sec" id="visao-geral-pre-vendas">
@@ -120,13 +131,13 @@
     <div class="x-panel x-scroll">
       <table class="x-table" id="tabela-geral-pre-vendas" data-source="geral_sdr" data-row-key="pre_vendas">
         <thead><tr>
-          <th data-field="pre_vendas">Pré-vendas</th><th data-field="leads">Leads recebidos</th><th data-field="agendamentos">Agend.</th><th data-field="comparecimentos">Comparec.</th><th data-field="pitchs">Pitchs</th><th data-field="vendas">Vendas</th><th data-field="faturamento">Recebimento</th><th data-field="tx_agend">Tx. Agend.</th><th data-field="tx_comparec">Tx. Comparec.</th><th data-field="tx_pitch">Tx. Pitch</th><th data-field="tx_conv">Tx. Conversão</th>
+          <th data-field="pre_vendas">Pré-vendas</th><th data-field="leads">Leads recebidos</th><th data-field="agendamentos">Agend.</th><th data-field="comparecimentos">Comparec.</th><th data-field="pitchs">Pitchs</th><th data-field="vendas">Vendas</th><th data-field="faturamento">Recebimento</th><th data-field="tx_agend">Tx. Agend.</th><th data-field="tx_comparec">Tx. Comparec.</th><th data-field="tx_pitch">Tx. Pitch</th><th data-field="tx_conv">Tx. Conversão</th><th data-field="no_shows">No-show</th><th data-field="tx_noshow">% no-show</th><th data-field="reagendamentos">Reagend.</th><th data-field="desmarcadas">Desmarc.</th>
         </tr></thead>
-        <tbody data-draw="geral-sdr-corpo"></tbody>
+        <tbody data-draw="geral-sdr-corpo" data-source="geral_sdr geral_totais geral_diario_sdr"></tbody>
         <tfoot data-draw="geral-sdr-total"></tfoot>
       </table>
     </div>
-    <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do período mostrado · Recebimento = valor das vendas informado por pré-vendas · ordenado pelo recebimento</p>
+    <p class="x-legend"><span class="g">▲</span> acima e <span class="r">▼</span> abaixo da média do período mostrado · Recebimento = valor das vendas informado por pré-vendas · No-show, reagendamentos e desmarcadas vêm dos dados diários do CRM; % no-show = no-shows ÷ (no-shows + comparecimentos) · ordenado pelo recebimento (clique no título de uma coluna para mudar)</p>
   </section>
 
   <section class="x-sec" id="pre-vendas-individual">
@@ -146,6 +157,7 @@
     <p class="x-msg x-err" id="sdr-aviso-sobreposto" hidden>Há períodos mostrados que se cruzam em parte: confira se algum número não foi somado em dobro.</p>
     <div class="x-tabs" id="filtro-sdr" role="tablist" aria-label="Escolha o pré-vendas" data-draw="sdr-abas" data-source="ranking_sdr"></div>
     <p class="x-ref" id="referencia-sdr" data-draw="sdr-referencia" data-source="sdr_funil">—</p>
+    <div class="x-panel x-sdr-cartao" data-draw="sdr-cartao" data-source="sdr_funil sdr_por_canal sdr_diario metas_periodo"></div>
     <div class="x-panel x-scroll">
       <table class="x-table" id="tabela-sdr-funil" data-source="sdr_funil" data-row-key="pre_vendas,canal">
         <thead><tr>
@@ -189,6 +201,7 @@
     <div class="x-sec-h"><span class="x-idx">07</span><h2>Evolução por período</h2></div>
     <p class="x-sub">Cada coluna é um período salvo; o período escolhido no topo fica aceso. Passe o cursor para ver o funil da semana.</p>
     <div class="x-panel"><div class="x-chart" id="grafico-evolucao" data-draw="evolucao" data-source="historico"></div></div>
+    <div class="x-panel x-evo-dia"><h3>Dia a dia no período escolhido no topo · dados do CRM</h3><div class="x-chart" id="grafico-diario" data-draw="evolucao-diaria" data-source="diario_periodo"></div></div>
   </section>
 
   <section class="x-sec" id="alertas">
@@ -247,6 +260,12 @@
       <dt>Caixa coletado</dt><dd>Valor recebido no período, informado à parte do faturamento das vendas</dd>
     </dl>
   </details>
+  <nav class="x-apres-nav" id="apres-nav" hidden aria-label="Navegação da apresentação">
+    <button type="button" class="x-btn x-btn-ghost" id="apres-ant" aria-label="Seção anterior">‹</button>
+    <span data-draw="apres-contador">—</span>
+    <button type="button" class="x-btn x-btn-ghost" id="apres-prox" aria-label="Próxima seção">›</button>
+    <button type="button" class="x-btn x-btn-ghost" id="apres-sair">Sair</button>
+  </nav>
 </div>
 
 <script src="calculos.js"></script>
