@@ -29,6 +29,9 @@ Painel de métricas de pré-vendas (SDRs) da MK6, publicado no GitHub Pages a pa
   - `periodos.json`: `{id: "AAAA-MM-DD_AAAA-MM-DD", periodo_inicio, periodo_fim, caixa_coletado}`;
   - `linhas.json`: `{id: "<periodo>~NN", periodo, pre_vendas, origem, canal, leads, agendamentos, comparecimentos, pitchs, vendas, faturamento, pitch_informado}`;
   - `params.json`: filtros iniciais.
+  - `diario.json`: `{id: "AAAA-MM-DD~<pré-vendas>", data, pre_vendas, leads, agendamentos, comparecimentos, pitchs, vendas, faturamento, no_shows, reagendamentos, desmarcadas}` — números do CRM dia a dia por pré-vendas (só os funis e SDRs do painel; faturamento = caixa). Alimenta a comparação com o mês anterior, a evolução diária e o no-show. Somado no mês, bate com as linhas do mês.
+  - `metas.json`: `{id: "<periodo>~<pré-vendas ou empresa>", periodo, escopo: "empresa"|"pre_vendas", pre_vendas, metrica: "caixa", alvo}` — metas de caixa do CRM. O ritmo conta dias úteis (segunda a sexta).
+  - `diario.json` e `metas.json` são opcionais para o motor: se faltarem, o painel abre sem essas partes.
 
 ## Onde ficam os números
 
