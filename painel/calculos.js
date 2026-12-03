@@ -513,3 +513,135 @@ dash.calc('sdr_por_canal', {
   description: 'Linhas do período mostrado na seção 05 somadas por canal, usadas para comparar as taxas de cada pré-vendas com a média do funil.',
   fn: mk6PorCanal,
 });
+
+// ===== dados diários (dados/diario.json), metas (dados/metas.json) e comparação =====
+const mk6Num = (v) => Number(v) || 0;
+const mk6CamposDia = ['leads', 'agendamentos', 'comparecimentos', 'pitchs', 'vendas', 'faturamento', 'no_shows', 'reagendamentos', 'desmarcadas'];
+const mk6SomaVazia = () => Object.fromEntries(mk6CamposDia.map((k) => [k, 0]));
+const mk6DiaMais = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const mk6DiasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+const mk6DiasUteis = (ini, fim) => {
+  if (!ini || !fim || fim < ini) return 0;
+  let n = 0;
+  for (let d = ini; d <= fim; d = mk6DiaMais(d, 1)) { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n += 1; }
+  return n;
+};
+const mk6DiarioNosPeriodos = (diario, lista_periodos) => {
+  const usados = lista_periodos.filter((p) => p.situacao === 'usado');
+  return diario.filter((r) => usados.some((p) => r.data >= p.periodo_inicio && r.data <= p.periodo_fim));
+};
+const mk6DiarioPorSdr = (linhas) => {
+  const g = new Map();
+  linhas.forEach((r) => {
+    const nome = String(r.pre_vendas || '').trim();
+    if (!g.has(nome)) g.set(nome, {pre_vendas: nome, dias: 0, ...mk6SomaVazia()});
+    const x = g.get(nome);
+    x.dias += 1;
+    mk6CamposDia.forEach((k) => { x[k] += mk6Num(r[k]); });
+  });
+  return [...g.values()].map((x) => ({
+    ...x,
+    faturamento: Math.round(x.faturamento * 100) / 100,
+    tx_noshow: (x.no_shows + x.comparecimentos) ? x.no_shows / (x.no_shows + x.comparecimentos) : null,
+  }));
+};
+
+dash.calc('diario_periodo', {
+  inputs: ['diario', 'periodo_atual'],
+  title: 'Números dia a dia do período',
+  description: 'Soma de todos os pré-vendas em cada dia do período escolhido no topo, do primeiro dia até o último dia com dados do CRM.',
+  fn: (diario, periodo_atual) => {
+    const p = periodo_atual[0];
+    if (!p) return [];
+    const dentro = diario.filter((r) => r.data >= p.periodo_inicio && r.data <= p.periodo_fim);
+    if (!dentro.length) return [];
+    const ultima = dentro.reduce((m, r) => (r.data > m ? r.data : m), p.periodo_inicio);
+    const porDia = new Map();
+    for (let d = p.periodo_inicio; d <= ultima; d = mk6DiaMais(d, 1)) porDia.set(d, {data: d, ...mk6SomaVazia()});
+    dentro.forEach((r) => { const x = porDia.get(r.data); if (x) mk6CamposDia.forEach((k) => { x[k] += mk6Num(r[k]); }); });
+    return [...porDia.values()].map((x) => ({...x, faturamento: Math.round(x.faturamento * 100) / 100}));
+  },
+});
+
+dash.calc('comparativo', {
+  inputs: ['diario', 'periodo_atual'],
+  title: 'Comparação com o mês anterior no mesmo ponto',
+  description: 'Soma dos dias do período escolhido até o último dia com dados, comparada com os mesmos dias do mês anterior. As duas pontas vêm dos dados diários do CRM.',
+  fn: (diario, periodo_atual) => {
+    const p = periodo_atual[0];
+    if (!p) return [];
+    const dentro = diario.filter((r) => r.data >= p.periodo_inicio && r.data <= p.periodo_fim);
+    if (!dentro.length) return [];
+    const ultima = dentro.reduce((m, r) => (r.data > m ? r.data : m), p.periodo_inicio);
+    const n = mk6DiasEntre(p.periodo_inicio, ultima);
+    const ini = new Date(`${p.periodo_inicio}T12:00:00Z`);
+    const antIni = new Date(Date.UTC(ini.getUTCFullYear(), ini.getUTCMonth() - 1, ini.getUTCDate(), 12)).toISOString().slice(0, 10);
+    const fimMesAnt = mk6DiaMais(p.periodo_inicio, -1);
+    let antFim = mk6DiaMais(antIni, n);
+    if (antFim > fimMesAnt) antFim = fimMesAnt;
+    const soma = (de, ate) => {
+      const s = mk6SomaVazia();
+      let tem = false;
+      diario.forEach((r) => { if (r.data >= de && r.data <= ate) { tem = true; mk6CamposDia.forEach((k) => { s[k] += mk6Num(r[k]); }); } });
+      return tem ? s : null;
+    };
+    const a = soma(p.periodo_inicio, ultima);
+    const b = soma(antIni, antFim);
+    const dm = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+    const faixa = (x, y) => (x === y ? dm(x) : x.slice(0, 7) === y.slice(0, 7) ? `${x.slice(8, 10)}–${dm(y)}` : `${dm(x)}–${dm(y)}`);
+    const out = {ate: ultima, rotulo_atual: faixa(p.periodo_inicio, ultima), rotulo_anterior: faixa(antIni, antFim), tem_anterior: !!b};
+    mk6CamposDia.forEach((k) => {
+      out[k] = a[k];
+      out[`ant_${k}`] = b ? b[k] : null;
+      out[`var_${k}`] = b && b[k] ? (a[k] - b[k]) / b[k] : null;
+    });
+    return [out];
+  },
+});
+
+dash.calc('metas_periodo', {
+  inputs: ['metas', 'periodo_atual', 'linhas_salvas', 'diario'],
+  title: 'Metas de caixa do período e ritmo',
+  description: 'Metas de caixa do CRM para o período escolhido no topo. O ritmo conta dias úteis (segunda a sexta) até o último dia com dados: "deveria estar" = meta × dias úteis passados ÷ dias úteis do mês; projeção = realizado ÷ dias úteis passados × dias úteis do mês.',
+  fn: (metas, periodo_atual, linhas_salvas, diario) => {
+    const p = periodo_atual[0];
+    if (!p) return [];
+    const doPeriodo = metas.filter((m) => m.periodo === p.periodo);
+    if (!doPeriodo.length) return [];
+    const dentro = diario.filter((r) => r.data >= p.periodo_inicio && r.data <= p.periodo_fim);
+    const ultima = dentro.length ? dentro.reduce((m, r) => (r.data > m ? r.data : m), p.periodo_inicio) : p.periodo_fim;
+    const duTotal = mk6DiasUteis(p.periodo_inicio, p.periodo_fim);
+    const duPassados = mk6DiasUteis(p.periodo_inicio, ultima);
+    const linhas = linhas_salvas.filter((r) => r.periodo === p.periodo);
+    const fatSdr = (nome) => linhas.filter((r) => String(r.pre_vendas || '').trim() === nome).reduce((s, r) => s + mk6Num(r.faturamento), 0);
+    return doPeriodo.map((m) => {
+      const realizado = m.escopo === 'empresa' ? mk6Num(p.caixa_coletado) : fatSdr(m.pre_vendas);
+      const alvo = mk6Num(m.alvo);
+      const esperado = duTotal ? (alvo * duPassados) / duTotal : null;
+      return {
+        id: m.id, escopo: m.escopo, pre_vendas: m.pre_vendas || '', metrica: m.metrica,
+        alvo, realizado: Math.round(realizado * 100) / 100,
+        pct: alvo ? realizado / alvo : null,
+        esperado, diferenca: esperado === null ? null : realizado - esperado,
+        projecao: duPassados ? (realizado / duPassados) * duTotal : null,
+        falta: Math.max(0, alvo - realizado),
+        du_total: duTotal, du_passados: duPassados, du_restantes: Math.max(0, duTotal - mk6DiasUteis(p.periodo_inicio, mk6DiaMais(ultima, -1))),
+        ate: ultima,
+      };
+    }).sort((a, b) => (a.escopo === 'empresa' ? -1 : b.escopo === 'empresa' ? 1 : b.alvo - a.alvo || a.pre_vendas.localeCompare(b.pre_vendas)));
+  },
+});
+
+dash.calc('geral_diario_sdr', {
+  inputs: ['diario', 'geral_periodos'],
+  title: 'No-show, reagendamentos e desmarcadas por pré-vendas (seção 04)',
+  description: 'Dados diários do CRM dentro do período mostrado na seção 04, somados por pré-vendas. Taxa de no-show = no-shows ÷ (no-shows + comparecimentos).',
+  fn: (diario, geral_periodos) => mk6DiarioPorSdr(mk6DiarioNosPeriodos(diario, geral_periodos)),
+});
+
+dash.calc('sdr_diario', {
+  inputs: ['diario', 'sdr_periodos'],
+  title: 'No-show, reagendamentos e desmarcadas por pré-vendas (seção 05)',
+  description: 'Dados diários do CRM dentro do período mostrado na seção 05, somados por pré-vendas. Taxa de no-show = no-shows ÷ (no-shows + comparecimentos).',
+  fn: (diario, sdr_periodos) => mk6DiarioPorSdr(mk6DiarioNosPeriodos(diario, sdr_periodos)),
+});
