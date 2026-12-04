@@ -47,6 +47,41 @@
     return '<svg class="chart" viewBox="0 0 770 195" role="img" aria-label="Evolução de '+(kind==='$'?'valores em reais':'vendas')+'">'+ticks+'<polygon points="68,159 '+line+' '+x(vals.length-1)+',159" fill="#e8152e22"/><polyline points="'+line+'" fill="none" stroke="#f5435a" stroke-width="3"/>'+vals.map((v,i)=>v==null?'':'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3" fill="#ff7085"><title>'+dia(dates[i])+' · '+esc(f(v,kind))+'</title></circle>').join('')+datesLabel+'</svg>'+(best>=0?'<p class="coverage">Maior valor da série: '+dia(dates[best])+' · '+esc(f(vals[best],kind))+'</p>':'');
   }
 
+  const profileIndicators=[
+    [['Reuniões realizadas','reunioes'],['Propostas apresentadas','apresentadas']],
+    [['Vendas','vendas'],['Total de contratos','contrato','$']],
+    [['Caixa coletado','caixa','$'],['% recebido em caixa','pct_caixa','%']],
+    [['Ticket médio de contrato','ticket','$'],['Ticket médio de caixa','ticket_caixa','$']],
+    [['Vendas ÷ reuniões','conversao','%'],['Vendas ÷ propostas','taxa_apresentada','%']],
+    [['Propostas ÷ reuniões','taxa_apresentacao','%'],['Saldo a receber','saldo','$']]
+  ];
+  const profileId=name=>'ficha-'+encodeURIComponent(name);
+  const moneyColumns=[['Vendas','vendas'],['Contrato','contrato','$'],['Caixa coletado','caixa','$']];
+  const productColumns=[['Produto','nome','txt'],...moneyColumns,['Ticket médio de contrato','ticket','$']];
+
+  function dimensions(rows,tipo) {
+    return group(rows.filter(r=>r.tipo===tipo),'nome').map(([nome,items])=>{
+      const vendas=sum(items,'vendas'),contrato=sum(items,'contrato');
+      return {nome,vendas,contrato,caixa:sum(items,'caixa'),ticket:div(contrato,vendas)};
+    }).sort((a,b)=>(b.contrato??0)-(a.contrato??0));
+  }
+
+  function profile(closer,p,current) {
+    const name=closer.nome;
+    const metrics=profileIndicators.map(pair=>Object.fromEntries(pair.flatMap(([label,key,kind],index)=>[
+      ['label'+index,label],['value'+index,f(closer[key],kind)]
+    ])));
+    const profileSales=dated(current.sales.filter(r=>r.closer===name)).sort((a,b)=>b.data.localeCompare(a.data));
+    const products=dimensions(current.ranged.filter(r=>r.closer===name),'produto');
+    const metricColumns=[['Indicador','label0','txt'],['Resultado','value0','txt'],['Indicador','label1','txt'],['Resultado','value1','txt']];
+    const ownSalesCols=salesCols.filter(([,key])=>key!=='closer');
+    const r2='<p class="coverage">R2 no funil Vendas em '+esc(dia(p.fim))+' · <strong>'+esc(f(closer.r2))+'</strong></p>';
+    return '<article class="ficha" id="'+esc(profileId(name))+'" tabindex="-1"><h3>'+esc(name)+'</h3><p class="coverage">Performance individual e vendas conferidas · '+esc(dia(p.inicio)+' a '+dia(p.fim))+'</p>'+
+      '<div class="ficha-indicadores">'+table(metricColumns,metrics)+'</div>'+
+      miniTable('Vendas conferidas',ownSalesCols,profileSales,{empty:closer.vendas===0?'Nenhuma venda fechada no período.':'Sem vendas detalhadas para este recorte.'})+
+      miniTable('Produtos vendidos',productColumns,products,{empty:closer.vendas===0?'Nenhum produto vendido no período.':'Sem produtos detalhados para este recorte.'})+r2+'</article>';
+  }
+
   function render(el) {
     const v=dash.data('painel_closers').data;
     if(!v) return;
@@ -66,26 +101,21 @@
       ['Caixa coletado','caixa','$',change(s.caixa,v.previous.caixa)],['Saldo a receber','saldo','$'],
       ['Ticket médio de contrato','ticket','$'],['Ticket médio de caixa','ticket_caixa','$'],['% recebido em caixa','pct_caixa','%']
     ];
-    const funnel=[['Agendamentos','agendadas'],['Reuniões realizadas','reunioes'],['Propostas apresentadas','apresentadas'],['Vendas fechadas','vendas'],['Novos clientes','novos_clientes']];
+    const funnel=[['Leads no funil Vendas','oportunidades'],['Agendamentos','agendadas'],['Reuniões realizadas','reunioes'],['Propostas apresentadas','apresentadas'],['Vendas fechadas','vendas'],['Novos clientes','novos_clientes']];
     const rates=[
       ['Vendas ÷ reuniões','conversao','%'],['Vendas ÷ propostas','taxa_apresentada','%'],
-      ['Propostas ÷ reuniões','taxa_apresentacao','%'],['Vendas ÷ agendamentos','taxa_agendamento_venda','%'],
+      ['Propostas ÷ reuniões','taxa_apresentacao','%'],['Vendas ÷ leads do funil','taxa_global','%'],['Agendamentos ÷ leads do funil','taxa_agendamento','%'],['Vendas ÷ agendamentos','taxa_agendamento_venda','%'],
       ['Reuniões ÷ agendamentos','taxa_comparecimento','%'],['Tempo médio de fechamento (dias)','dias_fechamento'],
       ['Vendas perdidas','perdas']
     ];
     const attendance=[['Comparecimento com desfecho','taxa_desfecho','%'],['Taxa de no-show com desfecho','taxa_no_show','%'],['No-shows','no_shows'],['Reuniões sem status','sem_status']];
     const operations=[['Reagendamentos','reagendamentos'],['Cancelamentos','cancelamentos'],['Transferências','transferencias']];
     const ccols=[['Closer','nome','txt'],['Reuniões','reunioes'],['R2 no corte','r2'],['Propostas','apresentadas'],['Vendas','vendas'],['Contrato','contrato','$'],['Caixa coletado','caixa','$'],['Vendas ÷ reuniões','conversao','%']];
-    const sellers=[...v.performers,{...s,nome:'TOTAL'}];
-    const dimensions=tipo=>group(c.ranged.filter(r=>r.tipo===tipo),'nome').map(([nome,items])=>{
-      const vendas=sum(items,'vendas'),contrato=sum(items,'contrato');
-      return {nome,vendas,contrato,caixa:sum(items,'caixa'),ticket:div(contrato,vendas)};
-    }).sort((a,b)=>(b.contrato??0)-(a.contrato??0));
-    const compactMoney=[['Vendas','vendas'],['Contrato','contrato','$'],['Caixa coletado','caixa','$']];
+    const sellers=p.closer?v.performers:[...v.performers,{...s,nome:'TOTAL'}];
     const granular=dated(c.sales).sort((a,b)=>b.data.localeCompare(a.data));
     const breakdown=c.ranged.filter(r=>r.tipo==='motivo');
     const ops=grid(s,operations)+(breakdown.length?miniTable('Motivos de perda',[['Motivo','nome','txt'],['Perdas','quantidade']],breakdown):'');
-    const individual=p.closer?grid(s,[...financial,...rates.slice(0,3)]):'';
+    const profiles=v.performers.map(closer=>profile(closer,p,c)).join('')||empty('Sem dados individuais para este recorte.');
     const comparison='As reuniões sem status ficam fora do denominador das taxas com desfecho.';
     const stock=c.ranged.filter(r=>r.tipo==='estoque'&&r.nome==='Segunda reunião'&&r.data===p.fim);
     const r2Explanation='R2 é o estoque da coluna Segunda reunião do funil Vendas na data de corte.'+
@@ -96,14 +126,15 @@
         '<h3 class="minor">Taxas do funil</h3>'+grid(s,rates)+
         '<h3 class="minor">Comparecimento e no-show</h3><p class="coverage">'+comparison+'</p>'+grid(s,attendance)+
         '<h3 class="minor">Operação comercial</h3>'+ops)+
-      section('closers','02',p.closer?'Performance de '+esc(p.closer):'Vendas e caixa por closer','Reuniões, R2, propostas, vendas e conversão.',table(ccols,sellers,{select:true,heat:true,average:s})+
-        '<p class="coverage">'+esc(r2Explanation)+'</p>'+individual+
+      section('closers','02','Vendas e caixa por closer','Reuniões, R2, propostas, vendas e conversão.',table(ccols,sellers,{select:true,heat:true,average:s})+
+        '<p class="coverage">'+esc(r2Explanation)+'</p>'+
         (p.closer?'<button class="no-print" data-select-closer="">Voltar ao consolidado</button>':''))+
       section('vendas','03','Vendas fechadas','Relação de vendas pela data do ganho.',table(salesCols,granular))+
-      section('produtos','04','Produtos vendidos','Volume, contrato e caixa por produto.',table([['Produto','nome','txt'],...compactMoney,['Ticket de contrato','ticket','$']],dimensions('produto')))+
-      section('canais','05','Vendas por canal de origem','Atribuição das vendas ganhas por canal.',table([['Canal','nome','txt'],...compactMoney],dimensions('canal')))+
+      section('produtos','04','Produtos vendidos','Volume, contrato e caixa por produto.',table(productColumns,dimensions(c.ranged,'produto')))+
+      section('canais','05','Vendas por canal de origem','Atribuição das vendas ganhas por canal.',table([['Canal','nome','txt'],...moneyColumns],dimensions(c.ranged,'canal')))+
       section('evolucao','06','Contrato por dia','Valor contratado pela data do ganho.',buttonStrip('agrupamento',[['dia','Dia'],['semana','Semana'],['mes','Mês']],p.agrupamento)+chart(c.sales,{...p,serie:'contrato'}))+
-      section('criterios','07','Como ler os números','Critérios do relatório de vendas.', '<p>Agendamentos contam pelo dia da marcação. Reuniões realizadas e propostas apresentadas contam pelo dia da reunião. Vendas contam pela data do ganho. O caixa coletado está vinculado às vendas ganhas no período.</p><p>N/D indica falta de dados para calcular a métrica no recorte.</p>');
+      section('fichas','07','Performance individual por vendedor','Indicadores, vendas conferidas, produtos e R2 de cada closer.',profiles)+
+      section('criterios','08','Como ler os números','Critérios do relatório de vendas.', '<p>Agendamentos contam pelo dia da marcação. Reuniões realizadas e propostas apresentadas contam pelo dia da reunião. Vendas contam pela data do ganho. O caixa coletado está vinculado às vendas ganhas no período.</p><p>N/D indica falta de dados para calcular a métrica no recorte.</p>');
   }
 
   dash.draw('dashboard',render);
@@ -123,6 +154,15 @@
     const b=e.target.closest('button');
     if(!b) return;
     if(b.dataset.field){dash.setParams({[b.dataset.field]:b.dataset.key});document.querySelector('[data-field="'+b.dataset.field+'"][data-key="'+b.dataset.key+'"]')?.focus();}
-    if(b.dataset.selectCloser!==undefined){dash.setParams({closer:b.dataset.selectCloser});$('closer').focus();}
+    if(b.dataset.selectCloser!==undefined){
+      const name=b.dataset.selectCloser;
+      if(name&&$(profileId(name))){
+        $(profileId(name)).focus();
+        $(profileId(name)).scrollIntoView({block:'start'});
+      }else{
+        dash.setParams({closer:''});
+        $('closer').focus();
+      }
+    }
   });
 })();

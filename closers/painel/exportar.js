@@ -1,6 +1,6 @@
 document.getElementById('baixar').onclick=()=>{
   const groups={
-    periodo:['inicio','fim','data','closer','funil','agendadas','reunioes','r2','apresentadas','vendas','novos_clientes','contrato','caixa','dias_fechamento','perdas','no_shows','sem_status','reagendamentos','cancelamentos','transferencias'],
+    periodo:['inicio','fim','data','closer','funil','oportunidades','agendadas','reunioes','r2','apresentadas','vendas','novos_clientes','contrato','caixa','dias_fechamento','perdas','no_shows','sem_status','reagendamentos','cancelamentos','transferencias'],
     venda:['data','closer','funil','cliente','contrato','caixa'],
     produto:['inicio','fim','data','closer','funil','nome','vendas','contrato','caixa'],
     canal:['inicio','fim','data','closer','funil','nome','vendas','contrato','caixa'],
