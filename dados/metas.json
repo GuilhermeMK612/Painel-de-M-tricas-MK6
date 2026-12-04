@@ -21,7 +21,7 @@
   "escopo": "pre_vendas",
   "pre_vendas": "José Gilmar",
   "metrica": "caixa",
-  "alvo": 30000
+  "alvo": 50000
  },
  {
   "id": "2026-12-01_2026-12-31~João Sávio",
@@ -29,7 +29,7 @@
   "escopo": "pre_vendas",
   "pre_vendas": "João Sávio",
   "metrica": "caixa",
-  "alvo": 90000
+  "alvo": 80000
  },
  {
   "id": "2026-12-01_2026-12-31~Sophia",
@@ -37,14 +37,6 @@
   "escopo": "pre_vendas",
   "pre_vendas": "Sophia",
   "metrica": "caixa",
-  "alvo": 90000
- },
- {
-  "id": "2026-12-01_2026-12-31~empresa",
-  "periodo": "2026-12-01_2026-12-31",
-  "escopo": "empresa",
-  "pre_vendas": "",
-  "metrica": "caixa",
-  "alvo": 70000
+  "alvo": 80000
  }
 ]
