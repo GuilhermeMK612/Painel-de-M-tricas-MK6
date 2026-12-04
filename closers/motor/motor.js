@@ -438,16 +438,8 @@
 
   function montar() {
     var raiz = document.getElementById('dash-root');
-    var configurar = lerJson(ARQUIVO_CONFIG).catch(function () { return {}; }).then(function (cfg) {
-      repo = descobrirRepo(cfg);
-      gravavel = !!repo;
-      if (repo) return carregarDados();
-      return lerJson('api/registros').then(function (r) {
-        if (!Array.isArray(r.registros)) throw new Error('Fonte inválida.');
-        siteApi = true;
-        gravavel = !!r.editor;
-        return {registros:r.registros};
-      }).catch(carregarDados);
+    var configurar = window.mk6Acesso.abrir(raiz).then(function (registros) {
+      return {registros:registros};
     });
     var pedidos = [lerTexto(PASTA_PAINEL + 'index.html'), lerJson(ARQUIVO_PARAMS), configurar];
 

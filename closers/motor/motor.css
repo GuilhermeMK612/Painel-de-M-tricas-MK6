@@ -59,3 +59,10 @@ select.dash-select option { background-color: #0A0A0A; color: #FFFFFF; }
 @media print { .motor-aviso { display: none; } }
 
 .motor-falha { max-width: 640px; margin: 48px auto; padding: 0 20px; font-size: 15px; color: #D9D9D9; }
+.mk6-gate{max-width:470px;margin:14vh auto 0;padding:24px;color:#fff}
+.mk6-gate h1{font-size:34px;font-weight:750;line-height:1.15;margin:10px 0}
+.mk6-gate p,.mk6-gate label{color:#ccc}
+.mk6-gate form{display:grid;gap:10px;margin-top:24px}
+.mk6-gate input[type=password]{width:100%;padding:12px;background:#17171d;border:1px solid #57505a;border-radius:8px}
+.mk6-gate .mk6-remember{display:flex;gap:7px;align-items:center}
+.mk6-gate button{padding:12px;color:white;background:#bd1834;border-radius:8px;font-weight:700}

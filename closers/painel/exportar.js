@@ -17,3 +17,5 @@ document.getElementById('baixar').onclick=()=>{
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+document.getElementById("bloquear").onclick=()=>window.mk6Acesso.sair();
