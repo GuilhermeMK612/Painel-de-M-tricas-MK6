@@ -619,6 +619,11 @@
   });
 
   // seletor de período (topo)
+  dash.draw('live-instagram', (el) => {
+    const periodo = (ok('periodo_atual') || [])[0];
+    el.hidden = periodo?.periodo !== '2026-12-01_2026-12-06';
+  });
+
   dash.draw('seletor-periodo', (sel) => {
     const d = dash.data('periodos');
     const atual = ok('periodo_atual');
