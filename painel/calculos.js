@@ -293,10 +293,10 @@ dash.calc('geral_totais', {
 });
 
 dash.calc('ranking_sdr', {
-  inputs: ['linhas_salvas', 'base'],
+  inputs: ['linhas_salvas', 'base', 'periodo_atual'],
   title: 'Ranking de SDRs (pitchs e recebimento)',
   description: 'Todos os pré-vendas que já aparecem nos lançamentos, com pitchs, vendas e recebimento do período escolhido. Quem não lançou nada no período aparece com zero.',
-  fn: (linhas_salvas, base) => {
+  fn: (linhas_salvas, base, periodo_atual) => {
     const n = (v) => Number(v) || 0;
     const g = new Map();
     const novo = (nome) => ({pre_vendas: nome, pitchs: 0, vendas: 0, faturamento: 0});
@@ -309,6 +309,13 @@ dash.calc('ranking_sdr', {
       x.vendas += n(r.vendas);
       x.faturamento += n(r.faturamento);
     });
+    // A Live do Instagram foi informada à parte dos lançamentos do CRM.
+    const periodo = periodo_atual[0];
+    if (periodo && periodo.periodo_inicio <= '2026-12-01' && periodo.periodo_fim >= '2026-12-06') {
+      const nome = 'João Sávio';
+      if (!g.has(nome)) g.set(nome, novo(nome));
+      g.get(nome).pitchs += 2;
+    }
     return [...g.values()]
       .map((x) => ({...x, faturamento: Math.round(x.faturamento * 100) / 100}))
       .sort((a, b) => a.pre_vendas.localeCompare(b.pre_vendas));
