@@ -102,10 +102,10 @@
 
   <section class="x-sec" id="metricas-diarias-crm">
     <div class="x-sec-h"><h2>Métricas diárias do CRM</h2></div>
-    <p class="x-sub">Dados de 01 a 06/12/2026. O recorte Social Selling foi conferido para João Sávio.</p>
+    <p class="x-sub">Dados de 01 a 07/12/2026. O recorte Social Selling foi conferido para João Sávio.</p>
     <form class="x-filtro" aria-label="Filtrar métricas diárias do CRM">
-      <label>De <input class="x-in" type="date" name="inicio" min="2026-12-01" max="2026-12-06" value="2026-12-01" required></label>
-      <label>Até <input class="x-in" type="date" name="fim" min="2026-12-01" max="2026-12-06" value="2026-12-06" required></label>
+      <label>De <input class="x-in" type="date" name="inicio" min="2026-12-01" max="2026-12-07" value="2026-12-01" required></label>
+      <label>Até <input class="x-in" type="date" name="fim" min="2026-12-01" max="2026-12-07" value="2026-12-07" required></label>
       <label>Recorte <select class="x-in" name="recorte"><option value="geral">Toda a equipe · Todos os funis</option><option value="social">João Sávio · Social Selling</option></select></label>
       <button type="submit" class="x-btn">Aplicar filtro</button>
     </form>
@@ -454,7 +454,7 @@
 
 <script>
 (() => {
-  const dados = {geral: [[57,4,1,0,0,0],[51,14,10,5,1,8000],[62,14,3,1,0,0],[62,17,5,0,0,0],[43,0,0,0,0,0],[46,0,0,0,0,0]], social: [[2,0,0,0,0,0],[7,2,1,1,0,0],[6,1,0,0,0,0],[9,1,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0]]};
+  const dados = {geral: [[57,4,1,0,0,0],[51,14,10,5,1,8000],[62,14,3,1,0,0],[62,17,5,0,0,0],[43,0,0,0,0,0],[46,0,0,0,0,0],[73,17,11,7,1,5000]], social: [[2,0,0,0,0,0],[7,2,1,1,0,0],[6,1,0,0,0,0],[9,1,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[9,2,1,1,0,0]]};
   const secao = document.querySelector('#metricas-diarias-crm');
   const form = secao.querySelector('form');
   const corpo = secao.querySelector('tbody');
