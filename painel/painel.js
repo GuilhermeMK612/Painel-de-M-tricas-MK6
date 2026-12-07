@@ -777,6 +777,13 @@
     if (!rows) { vazio(failText('sdr_funil')); return; }
     const nome = sdrAtual();
     const meus = rows.filter((r) => r.pre_vendas === nome).sort((a, b) => b.faturamento - a.faturamento || b.leads - a.leads);
+    const periodoLive = (ok('sdr_periodos') || []).some((p) =>
+      p.situacao === 'usado' && p.periodo_inicio <= '2026-12-01' && p.periodo_fim >= '2026-12-06');
+    // A Live tem atribuição individual parcial e é registrada separadamente do CRM.
+    if (periodoLive && !meus.some((r) => r.canal === 'Live do Instagram')) {
+      if (nome === 'João Sávio') meus.push({pre_vendas: nome, canal: 'Live do Instagram', leads: 7, comparecimentos: 2, pitchs: 2, tx_pitch: 1, suplementar: true});
+      if (nome === 'Sophia') meus.push({pre_vendas: nome, canal: 'Live do Instagram', leads: 2, suplementar: true});
+    }
     if (!meus.length) { vazio(nome ? `${nome} não tem lançamentos no período escolhido.` : '—'); return; }
     meus.forEach((r) => {
       const ref = canais.find((c) => c.canal === r.canal);
@@ -785,7 +792,7 @@
       COLS_SDR_FUNIL.forEach(([k, f]) => {
         const td = tr.insertCell();
         if (k === 'pitchs' && r.pitch_informado === 'nao') { td.textContent = 'n/i'; return; }
-        td.textContent = fmt(r[k], f);
+        td.textContent = k === 'canal' && r.suplementar ? r.canal + ' (dados à parte)' : fmt(r[k], f);
         if (k === 'part_fat_sdr') return;
         if (f === 'pct' && r[k] !== null && r[k] > 1) { td.classList.add('x-flag'); return; }
         if (COMPARA_SDR.includes(k) && ref && r[k] !== null && ref[k] !== null && ref[k] !== undefined && Math.abs(r[k] - ref[k]) > 1e-9) td.classList.add(r[k] > ref[k] ? 'x-up' : 'x-down');
