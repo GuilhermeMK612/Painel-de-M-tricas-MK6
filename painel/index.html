@@ -9,6 +9,7 @@
         <select class="dash-select x-select" data-draw="seletor-periodo" data-source="periodos" aria-label="Período"></select>
       </label>
       <button type="button" class="x-btn x-btn-ghost" id="btn-apresentar" title="Tela cheia, uma seção por vez. Setas do teclado para navegar, Esc para sair.">Apresentar</button>
+      <button type="button" class="x-btn x-btn-ghost" id="btn-relatorio">Gerar relatório</button>
       <button type="button" class="x-btn x-btn-ghost" id="btn-pdf">Exportar PDF</button>
       <a class="x-btn" href="#atualizar" id="ir-atualizar">Atualizar dados</a>
     </div>
@@ -283,6 +284,154 @@
   </nav>
 </div>
 
+<dialog id="mk6-relatorio" aria-labelledby="mk6-relatorio-titulo" style="max-width:min(28rem,92vw);padding:1.5rem;border:1px solid #343c49;border-radius:12px;background:#171d27;color:#fff">
+  <form>
+    <h2 id="mk6-relatorio-titulo">Gerar relatório</h2>
+    <p>Escolha as datas do relatório de pré-vendas.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">
+      <label>Data de início<br><input class="x-in" name="inicio" type="date" required></label>
+      <label>Data de fim<br><input class="x-in" name="fim" type="date" required></label>
+    </div>
+    <p role="alert"></p>
+    <button type="submit" class="x-btn">Gerar relatório</button>
+    <button type="button" class="x-btn x-btn-ghost" data-fechar>Cancelar</button>
+  </form>
+</dialog>
 <script src="calculos.js"></script>
 <script src="painel.js?v=20261207"></script>
 <script src="editor.js"></script>
+<script>
+(() => {
+  const dialog = document.querySelector('#mk6-relatorio');
+  const form = dialog.querySelector('form');
+  const inicio = form.elements.inicio;
+  const fim = form.elements.fim;
+  const aviso = dialog.querySelector('[role="alert"]');
+  const dados = (nome) => dash.data(nome).data || [];
+  const campos = ['leads', 'agendamentos', 'comparecimentos', 'pitchs', 'vendas', 'faturamento'];
+  const rotulos = ['Leads', 'Agend.', 'Comparec.', 'Pitches', 'Vendas', 'Caixa', 'Taxa agend.', 'Taxa comparec.', 'Taxa pitch', 'Taxa conversão'];
+  const numero = new Intl.NumberFormat('pt-BR');
+  const moeda = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+  const porcentagem = new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 1});
+  const texto = (valor) => String(valor ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const dataBR = (data) => data.split('-').reverse().join('/');
+  const proximoDia = (data) => new Date(Date.parse(data) + 86400000).toISOString().slice(0, 10);
+  const somar = (linhas) => Object.fromEntries(campos.map((c) => [c, linhas.reduce((total, linha) => total + (Number(linha[c]) || 0), 0)]));
+  const taxa = (a, b) => b ? porcentagem.format(a / b) : '—';
+  const valores = (r) => [
+    ...campos.slice(0, 5).map((c) => numero.format(r[c])),
+    moeda.format(r.faturamento), taxa(r.agendamentos, r.leads),
+    taxa(r.comparecimentos, r.agendamentos), taxa(r.pitchs, r.comparecimentos), taxa(r.vendas, r.pitchs)
+  ];
+
+  function agrupar(linhas, chave) {
+    const grupos = new Map();
+    for (const linha of linhas) {
+      const nome = chave(linha);
+      if (!grupos.has(nome)) grupos.set(nome, []);
+      grupos.get(nome).push(linha);
+    }
+    return [...grupos].map(([nome, grupo]) => [nome, somar(grupo)]);
+  }
+
+  function tabela(colunas, linhas, total) {
+    const tr = (celulas, tipo) => '<tr>' + celulas.map((c) => '<' + tipo + '>' + texto(c) + '</' + tipo + '>').join('') + '</tr>';
+    return '<table><thead>' + tr(colunas, 'th') + '</thead><tbody>' +
+      linhas.map((linha) => tr(linha, 'td')).join('') + '</tbody>' +
+      (total ? '<tfoot>' + tr(total, 'td') + '</tfoot>' : '') + '</table>';
+  }
+
+  function extrair(de, ate) {
+    const periodos = dados('periodos').filter((p) => p.periodo_inicio >= de && p.periodo_fim <= ate);
+    const linhasSalvas = dados('linhas_salvas');
+    const idsComLinhas = new Set(linhasSalvas.map((r) => r.periodo));
+    const porInicio = new Map();
+    for (const p of periodos.filter((p) => idsComLinhas.has(p.id))) {
+      const candidatos = porInicio.get(p.periodo_inicio) || [];
+      candidatos.push(p);
+      porInicio.set(p.periodo_inicio, candidatos);
+    }
+    const cobertura = new Map([[proximoDia(ate), []]]);
+    for (const dia of [...porInicio.keys()].sort().reverse()) {
+      const candidato = porInicio.get(dia).sort((a, b) => b.periodo_fim.localeCompare(a.periodo_fim))
+        .find((p) => cobertura.has(proximoDia(p.periodo_fim)));
+      if (candidato) cobertura.set(dia, [candidato, ...cobertura.get(proximoDia(candidato.periodo_fim))]);
+    }
+    const usados = cobertura.get(de);
+    if (usados?.length) {
+      const ids = new Set(usados.map((p) => p.id));
+      const caixa = usados.every((p) => p.caixa_coletado != null && p.caixa_coletado !== '')
+        ? usados.reduce((total, p) => total + Number(p.caixa_coletado), 0) : null;
+      return {linhas: linhasSalvas.filter((r) => ids.has(r.periodo)), completo: true, caixa};
+    }
+    const linhas = dados('diario').filter((r) => r.data >= de && r.data <= ate);
+    const diasNoIntervalo = 1 + (Date.parse(ate) - Date.parse(de)) / 86400000;
+    if (new Set(linhas.map((r) => r.data)).size === diasNoIntervalo) return {linhas, completo: false, caixa: null};
+    return null;
+  }
+
+  function gerar(de, ate, base) {
+    const periodo = dataBR(de) + ' a ' + dataBR(ate);
+    const porPessoa = agrupar(base.linhas, (r) => r.pre_vendas || 'Sem atribuição');
+    const porCanal = agrupar(base.linhas, (r) => r.canal || r.origem || 'Sem funil');
+    const pares = agrupar(base.linhas, (r) => JSON.stringify([r.pre_vendas || 'Sem atribuição', r.canal || r.origem || 'Sem funil']));
+    const geral = somar(base.linhas);
+    const total = ['Total do período', ...valores(geral)];
+    const resumo = '<h2>Resumo por pré-vendas</h2>' +
+      tabela(['Pré-vendas', ...rotulos], porPessoa.map(([nome, r]) => [nome, ...valores(r)]), total) +
+      (base.completo ? '<h2>Resumo por funil</h2>' + tabela(['Funil', ...rotulos], porCanal.map(([nome, r]) => [nome, ...valores(r)]), total)
+        : '<p>O CRM tem dados diários por pré-vendas para este intervalo. O detalhamento por funil está disponível nos períodos salvos que cobrem todo o intervalo.</p>') +
+      (base.caixa != null ? '<p><strong>Caixa total coletado:</strong> ' + texto(moeda.format(base.caixa)) + '.</p>' : '') +
+      '<p>Taxas calculadas sobre leads, agendamentos, comparecimentos e pitches, respectivamente. O traço indica base zero. Fonte: CRM MK6.</p>';
+    const pagina = (titulo, conteudo, quebra = '') =>
+      '<section class="' + quebra + '"><header><small>MK6 CORPORATION</small><div><h1>' + titulo +
+      '</h1><strong>' + periodo + '</strong></div></header><main>' + conteudo + '</main></section>';
+    const detalhe = base.completo ? pagina('Detalhamento por pré-vendas e funil',
+      tabela(['Pré-vendas', 'Funil', ...rotulos], pares.map(([par, r]) => [...JSON.parse(par), ...valores(r)])), 'quebra') : '';
+    // A live foi informada apenas para o recorte inteiro de 1 a 6 de dezembro.
+    const live = de <= '2026-12-01' && ate >= '2026-12-06' ? pagina('Live do Instagram',
+      '<h2>Resultado da live · 01 a 06/12/2026</h2>' +
+      tabela(['Leads', 'Agendamentos', 'Comparecimentos', 'Pitches', 'Vendas', 'Caixa'], [[9, 2, 2, 2, '—', '—']]) +
+      '<h2>Taxas da live</h2>' + tabela(rotulos.slice(6), [[taxa(2, 9), taxa(2, 2), taxa(2, 2), '—']]) +
+      '<h2>Distribuição por pré-vendas</h2>' + tabela(['Pré-vendas', 'Leads', 'Comparecimentos'], [['João Sávio', 7, 2], ['Sophia', 2, '—']]) +
+      '<p>A live foi informada à parte. A sobreposição com os totais do CRM ainda precisa ser confirmada.</p>', 'quebra') : '';
+    return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório de pré-vendas MK6 · ' + periodo + '</title>' +
+      '<style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#151b25;background:#fff;font:12px Arial,sans-serif}header{background:#151b25;color:#fff;border-bottom:3px solid #d02d42;padding:17px 24px}header small{letter-spacing:3px}header div{display:flex;justify-content:space-between;align-items:center;gap:14px}h1{font-size:23px;margin:8px 0 0}h2{font-size:15px;margin:0 0 8px}main{padding:16px 24px}table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:10px}td,th{padding:6px;text-align:right}th:first-child,td:first-child{text-align:left}thead{background:#151b25;color:#fff;display:table-header-group}tbody tr:nth-child(even){background:#edf0f5}tfoot{background:#faebee;font-weight:bold;display:table-row-group}tr{break-inside:avoid}p{color:#465268}button{margin:12px 24px;padding:8px 14px}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}button{display:none}.quebra{break-before:page}}</style>' +
+      '<button type="button" onclick="window.print()">Imprimir / salvar PDF</button>' + pagina('Relatório de pré-vendas', resumo) + detalhe + live + '</html>';
+  }
+
+  document.querySelector('#btn-relatorio').addEventListener('click', () => {
+    const periodo = dados('periodo_atual')[0];
+    const filtro = dash.params() || {};
+    inicio.value = filtro.geral_inicio || periodo?.periodo_inicio || '';
+    fim.value = filtro.geral_fim || periodo?.periodo_fim || '';
+    aviso.textContent = '';
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-fechar]').addEventListener('click', () => dialog.close());
+  form.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const de = inicio.value;
+    const ate = fim.value;
+    if (de > ate) {
+      aviso.textContent = 'A data final precisa ser igual ou posterior à inicial.';
+      return;
+    }
+    const base = extrair(de, ate);
+    if (!base) {
+      aviso.textContent = 'O painel não tem dados completos para essas datas. Escolha um período salvo ou um intervalo com dados diários em todos os dias.';
+      return;
+    }
+    const relatorio = window.open('', '_blank');
+    if (!relatorio) {
+      aviso.textContent = 'Permita que o painel abra uma nova aba para ver o relatório.';
+      return;
+    }
+    relatorio.opener = null;
+    relatorio.document.open();
+    relatorio.document.write(gerar(de, ate, base));
+    relatorio.document.close();
+    dialog.close();
+  });
+})();
+</script>
