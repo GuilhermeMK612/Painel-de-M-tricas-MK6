@@ -100,6 +100,22 @@
     </div>
   </section>
 
+  <section class="x-sec" id="metricas-diarias-crm">
+    <div class="x-sec-h"><h2>Métricas diárias do CRM</h2></div>
+    <p class="x-sub">Dados de 01 a 06/12/2026. O recorte Social Selling foi conferido para João Sávio.</p>
+    <form class="x-filtro" aria-label="Filtrar métricas diárias do CRM">
+      <label>De <input class="x-in" type="date" name="inicio" min="2026-12-01" max="2026-12-06" value="2026-12-01" required></label>
+      <label>Até <input class="x-in" type="date" name="fim" min="2026-12-01" max="2026-12-06" value="2026-12-06" required></label>
+      <label>Recorte <select class="x-in" name="recorte"><option value="geral">Toda a equipe · Todos os funis</option><option value="social">João Sávio · Social Selling</option></select></label>
+      <button type="submit" class="x-btn">Aplicar filtro</button>
+    </form>
+    <p class="x-sub" role="status"></p>
+    <div class="x-panel x-scroll"><table class="x-table">
+      <thead><tr><th scope="col">Data</th><th scope="col">Leads</th><th scope="col">Agendamentos</th><th scope="col">Comparecimentos</th><th scope="col">Pitches</th><th scope="col">Vendas</th><th scope="col">Caixa coletado</th></tr></thead>
+      <tbody></tbody><tfoot></tfoot>
+    </table></div>
+  </section>
+
   <section class="x-sec" id="pre-vendas-por-funil">
     <div class="x-sec-h"><span class="x-idx">03</span><h2>Pré-vendas por funil</h2></div>
     <p class="x-sub">Escolha um funil para ver a métrica individual de cada pré-vendas nele. As setas comparam cada taxa com a média do funil escolhido. Sem datas no filtro, mostra o período escolhido no topo; com datas, soma os períodos salvos que cabem inteiros entre elas.</p>
@@ -433,5 +449,46 @@
     relatorio.document.close();
     dialog.close();
   });
+})();
+</script>
+
+<script>
+(() => {
+  const dados = {geral: [[57,4,1,0,0,0],[51,14,10,5,1,8000],[62,14,3,1,0,0],[62,17,5,0,0,0],[43,0,0,0,0,0],[46,0,0,0,0,0]], social: [[2,0,0,0,0,0],[7,2,1,1,0,0],[6,1,0,0,0,0],[9,1,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0]]};
+  const secao = document.querySelector('#metricas-diarias-crm');
+  const form = secao.querySelector('form');
+  const corpo = secao.querySelector('tbody');
+  const rodape = secao.querySelector('tfoot');
+  const status = secao.querySelector('[role="status"]');
+  const reais = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+  const dataIso = (i) => '2026-12-0' + (i + 1);
+  function linha(tabela, rotulo, valores) {
+    const tr = tabela.insertRow();
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = rotulo;
+    tr.append(th);
+    valores.forEach((v, i) => { tr.insertCell().textContent = i === 5 ? reais.format(v) : v; });
+  }
+  function atualizar() {
+    const {inicio, fim, recorte} = form.elements;
+    corpo.replaceChildren();
+    rodape.replaceChildren();
+    if (inicio.value > fim.value) {
+      status.textContent = 'A data final deve ser igual ou posterior à inicial.';
+      return;
+    }
+    const total = Array(6).fill(0);
+    dados[recorte.value].forEach((r, i) => {
+      const data = dataIso(i);
+      if (data < inicio.value || data > fim.value) return;
+      linha(corpo, data.split('-').reverse().join('/'), r);
+      r.forEach((v, j) => { total[j] += v; });
+    });
+    linha(rodape, 'Total', total);
+    status.textContent = recorte.options[recorte.selectedIndex].text;
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); atualizar(); });
+  atualizar();
 })();
 </script>
