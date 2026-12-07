@@ -722,7 +722,7 @@
     if (!nomes.includes(window.mk6Sdr)) window.mk6Sdr = nomes[0] || '';
     return window.mk6Sdr;
   };
-  const redesenharSdr = () => { dash.draw('sdr-abas'); dash.draw('sdr-referencia'); dash.draw('sdr-funil-corpo'); dash.draw('sdr-funil-total'); };
+  const redesenharSdr = () => { dash.draw('sdr-abas'); dash.draw('sdr-referencia'); dash.draw('sdr-cartao'); dash.draw('sdr-funil-corpo'); dash.draw('sdr-funil-total'); };
   dash.draw('sdr-abas', (box) => {
     const nomes = sdrNomes();
     const atual = sdrAtual();
