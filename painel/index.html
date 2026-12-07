@@ -179,7 +179,7 @@
         <thead><tr>
           <th data-field="canal">Funil</th><th data-field="leads">Leads</th><th data-field="agendamentos">Agend.</th><th data-field="comparecimentos">Comparec.</th><th data-field="pitchs">Pitchs</th><th data-field="vendas">Vendas</th><th data-field="faturamento">Faturamento</th><th data-field="tx_agend">Tx. Agend.</th><th data-field="tx_comparec">Tx. Comparec.</th><th data-field="tx_pitch">Tx. Pitch</th><th data-field="tx_fech">Tx. Fech.</th><th data-field="tx_conv">Tx. Conversão</th><th data-field="part_fat_sdr">Part. no faturamento dele</th>
         </tr></thead>
-        <tbody data-draw="sdr-funil-corpo" data-source="sdr_funil sdr_por_canal"></tbody>
+        <tbody data-draw="sdr-funil-corpo" data-source="sdr_funil sdr_por_canal sdr_periodos"></tbody>
         <tfoot data-draw="sdr-funil-total" data-source="sdr_funil"></tfoot>
       </table>
     </div>
@@ -298,7 +298,7 @@
   </form>
 </dialog>
 <script src="calculos.js?v=20261207-live"></script>
-<script src="painel.js?v=20261207"></script>
+<script src="painel.js?v=20261207-individual"></script>
 <script src="editor.js"></script>
 <script>
 (() => {
