@@ -461,6 +461,7 @@
     el.replaceChildren();
     if (!rows) { el.textContent = failText('ranking_sdr'); return; }
     const met = el.getAttribute('data-metric') === 'pitchs' ? 'pitchs' : 'faturamento';
+    if (met === 'pitchs' && rows.length && rows.every((r) => r.pitchs === null)) { el.append(rkEl('p', 'x-rk-msg', 'Pitch não medido neste período.')); return; }
     const f = met === 'pitchs' ? 'int' : 'brl';
     const un = (v) => (met === 'pitchs' ? (v === 1 ? 'pitch' : 'pitchs') : '');
     const ord = rows.slice().sort((a, b) => b[met] - a[met] || b.faturamento - a.faturamento || b.pitchs - a.pitchs || a.pre_vendas.localeCompare(b.pre_vendas));
@@ -614,7 +615,7 @@
     if (semVenda.length) add('Atenção', 'warn', [`Sem venda no período: ${semVenda.join(', ')}.`]);
     li.filter((r) => !r.fora_funil).forEach((r) => {
       if (r.comparecimentos > r.agendamentos) add('Dados', 'info', [`Revisar no CRM: ${r.pre_vendas} · ${r.origem} tem `, b('linhas', r, 'comparecimentos', 'int', wLinha(r)), ' comparecimentos para ', b('linhas', r, 'agendamentos', 'int', wLinha(r)), ' agendamentos.']);
-      if (r.vendas > r.comparecimentos || r.vendas > r.pitchs) add('Dados', 'info', [`Revisar no CRM: ${r.pre_vendas} · ${r.origem} tem `, b('linhas', r, 'vendas', 'int', wLinha(r)), ' vendas para ', b('linhas', r, 'pitchs', 'int', wLinha(r)), ' pitch(s) e ', b('linhas', r, 'comparecimentos', 'int', wLinha(r)), ' comparecimento(s).']);
+      if (r.vendas > r.comparecimentos || (r.pitchs !== null && r.vendas > r.pitchs)) add('Dados', 'info', [`Revisar no CRM: ${r.pre_vendas} · ${r.origem} tem `, b('linhas', r, 'vendas', 'int', wLinha(r)), ' vendas para ', b('linhas', r, 'pitchs', 'int', wLinha(r)), ' pitch(s) e ', b('linhas', r, 'comparecimentos', 'int', wLinha(r)), ' comparecimento(s).']);
     });
   });
 
@@ -742,12 +743,14 @@
     let vendasFunil = 0;
     rows.forEach((r) => { Object.keys(t).forEach((k) => { t[k] += Number(r[k]) || 0; }); if (!r.fora_funil) vendasFunil += Number(r.vendas) || 0; });
     t.faturamento = Math.round(t.faturamento * 100) / 100;
+    const semTaxaPitch = rows.some((r) => r.pitch_parcial);
     return {
       ...t,
+      pitchs: rows.length && rows.every((r) => r.pitchs === null) ? null : t.pitchs,
       tx_agend: div(t.agendamentos, t.leads),
       tx_comparec: div(t.comparecimentos, t.agendamentos),
-      tx_pitch: div(t.pitchs, t.comparecimentos),
-      tx_fech: div(vendasFunil, t.pitchs),
+      tx_pitch: semTaxaPitch ? null : div(t.pitchs, t.comparecimentos),
+      tx_fech: semTaxaPitch ? null : div(vendasFunil, t.pitchs),
       tx_conv: div(vendasFunil, t.comparecimentos),
       part_fat_sdr: t.faturamento ? 1 : null,
     };
@@ -906,11 +909,13 @@
     if (!p || !t) { el.textContent = '—'; return; }
     const b = (txt, cls) => mk('b', cls || '', txt);
     const tx = (s0) => document.createTextNode(s0);
-    const caixa = Number(p.caixa_coletado) || 0;
+    const semCaixa = p.caixa_coletado === null || p.caixa_coletado === undefined;
+    const caixa = Number(semCaixa ? t.faturamento : p.caixa_coletado) || 0;
     el.append(tx('De '), b(dd(p.periodo_inicio)), tx(' a '), b(dd(p.periodo_fim)), tx(', '));
     if (caixa > 0 || t.vendas > 0) {
       el.append(tx('a operação coletou '), b(fmt(caixa, 'brl'), 'x-hl'));
       if (Math.abs(caixa - (t.faturamento || 0)) > 0.005) el.append(tx(' ('), b(fmt(t.faturamento, 'brl')), tx(' atribuídos aos pré-vendas)'));
+      if (semCaixa) el.append(tx(' pelos pré-vendas (caixa total da empresa não medido)'));
       el.append(tx(' em '), b(fmt(t.vendas, 'int')), tx(t.vendas === 1 ? ' venda' : ' vendas'), tx(', a partir de '), b(fmt(t.leads, 'int')), tx(' leads. '));
     } else {
       el.append(tx('a operação recebeu '), b(fmt(t.leads, 'int')), tx(' leads e ainda não tem vendas no período. '));
@@ -926,6 +931,7 @@
     const p = (ok('periodo_atual') || [])[0];
     const t = (ok('totais') || [])[0];
     if (!p || !t) { el.textContent = 'recebido no período'; return; }
+    if (p.caixa_coletado === null || p.caixa_coletado === undefined) { el.textContent = 'não medido no período'; return; }
     const dif = Math.round(((Number(p.caixa_coletado) || 0) - (t.faturamento || 0)) * 100) / 100;
     el.replaceChildren();
     if (dif > 0) el.append(mk('b', '', fmt(dif, 'brl')), document.createTextNode(' sem pré-vendas atribuído'));
