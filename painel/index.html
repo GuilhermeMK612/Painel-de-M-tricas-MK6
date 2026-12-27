@@ -313,8 +313,8 @@
     <button type="button" class="x-btn x-btn-ghost" data-fechar>Cancelar</button>
   </form>
 </dialog>
-<script src="calculos.js?v=20261227-live"></script>
-<script src="painel.js?v=20261227-live"></script>
+<script src="calculos.js?v=20261227-pitch"></script>
+<script src="painel.js?v=20261227-pitch"></script>
 <script src="editor.js"></script>
 <script>
 (() => {
@@ -334,11 +334,13 @@
   const proximoDia = (data) => new Date(Date.parse(data) + 86400000).toISOString().slice(0, 10);
   const somar = (linhas) => Object.fromEntries(campos.map((c) => [c, linhas.reduce((total, linha) => total + (Number(linha[c]) || 0), 0)]));
   const taxa = (a, b) => b ? porcentagem.format(a / b) : '—';
+  let pitchMedido = true;
+  let pitchVazio = false;
   const valores = (r) => [
     ...campos.slice(0, 5).map((c) => numero.format(r[c])),
     moeda.format(r.faturamento), taxa(r.agendamentos, r.leads),
-    taxa(r.comparecimentos, r.agendamentos), taxa(r.pitchs, r.comparecimentos), taxa(r.vendas, r.pitchs)
-  ];
+    taxa(r.comparecimentos, r.agendamentos), pitchMedido ? taxa(r.pitchs, r.comparecimentos) : 'n/i', pitchMedido ? taxa(r.vendas, r.pitchs) : 'n/i'
+  ].map((v, i) => (i === 3 && pitchVazio ? 'n/i' : v));
 
   function agrupar(linhas, chave) {
     const grupos = new Map();
@@ -388,6 +390,9 @@
 
   function gerar(de, ate, base) {
     const periodo = dataBR(de) + ' a ' + dataBR(ate);
+    const mesesSemPitch = [...new Set(base.linhas.map((r) => r.periodo))].map((id) => base.linhas.filter((r) => r.periodo === id).every((r) => r.pitch_informado === 'nao'));
+    pitchMedido = !mesesSemPitch.includes(true);
+    pitchVazio = mesesSemPitch.length > 0 && mesesSemPitch.every(Boolean);
     const porPessoa = agrupar(base.linhas, (r) => r.pre_vendas || 'Sem atribuição');
     const porCanal = agrupar(base.linhas, (r) => r.canal || r.origem || 'Sem funil');
     const pares = agrupar(base.linhas, (r) => JSON.stringify([r.pre_vendas || 'Sem atribuição', r.canal || r.origem || 'Sem funil']));
