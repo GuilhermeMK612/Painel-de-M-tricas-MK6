@@ -311,7 +311,7 @@ dash.calc('ranking_sdr', {
     });
     // A Live do Instagram foi informada à parte dos lançamentos do CRM.
     const periodo = periodo_atual[0];
-    if (periodo && periodo.periodo_inicio <= '2026-12-01' && periodo.periodo_fim >= '2026-12-06') {
+    if (periodo && periodo.periodo_inicio <= '2026-12-01' && periodo.periodo_fim >= '2026-12-06' && !base.some((r) => r.canal === 'Live do Instagram')) {
       const nome = 'João Sávio';
       if (!g.has(nome)) g.set(nome, novo(nome));
       g.get(nome).pitchs += 2;
