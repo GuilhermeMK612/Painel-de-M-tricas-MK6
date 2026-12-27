@@ -1,3 +1,20 @@
+// Pitch só é medido desde o uso do CRM: período com todas as linhas "nao" aparece sem número, nunca como zero.
+const mk6PitchVazio = (linhas) => linhas.length > 0 && linhas.every((r) => r.pitch_informado === 'nao' && !r.pitch_parcial);
+const mk6PitchSaida = (base, saida) => {
+  const nada = mk6PitchVazio(base);
+  if (!nada && !base.some((r) => r.pitch_parcial)) return saida;
+  return saida.map((r) => {
+    const x = {...r, pitch_parcial: true};
+    ['tx_pitch', 'tx_fech', 'sem_pitch', ...(nada ? ['pitchs'] : [])].forEach((k) => { if (k in x) x[k] = null; });
+    return x;
+  });
+};
+const mk6PitchParcial = (linhas, usados) => {
+  const vazios = [...usados].map((id) => linhas.filter((r) => r.periodo === id)).filter((l) => l.length).map(mk6PitchVazio);
+  return vazios.includes(true) && vazios.includes(false);
+};
+const mk6CalcPitch = (id, def, i = 0) => dash.calc(id, {...def, fn: (...args) => mk6PitchSaida(args[i], def.fn(...args))});
+
 dash.calc('periodo_atual', {
   inputs: ['periodos'],
   title: 'Período selecionado',
@@ -80,7 +97,7 @@ dash.calc('historico', {
   },
 });
 
-dash.calc('totais', {
+mk6CalcPitch('totais', {
   inputs: ['base'],
   title: 'Totais e taxas da operação',
   description: 'Soma de todas as linhas do período e as taxas de passagem do funil. Vendas do Farmer entram no total, mas não nas taxas.',
@@ -111,7 +128,7 @@ dash.calc('totais', {
   },
 });
 
-dash.calc('por_canal', {
+mk6CalcPitch('por_canal', {
   inputs: ['base'],
   title: 'Métricas por canal',
   description: 'Linhas somadas por canal (origem do lead), com as taxas de cada funil. O Farmer não tem taxas, por estar fora do funil de agendamento.',
@@ -147,7 +164,7 @@ dash.calc('por_canal', {
   },
 });
 
-dash.calc('linhas', {
+mk6CalcPitch('linhas', {
   inputs: ['base'],
   title: 'Métricas por pré-vendas e origem',
   description: 'Cada linha do período com as taxas individuais e a participação no faturamento do canal e do total. Linhas do Farmer ficam sem taxas.',
@@ -179,7 +196,7 @@ dash.calc('linhas', {
   },
 });
 
-dash.calc('por_sdr', {
+mk6CalcPitch('por_sdr', {
   inputs: ['base'],
   title: 'Métricas por pré-vendas (todos os canais)',
   description: 'Linhas somadas por pré-vendas, com as taxas e a participação no faturamento total. Vendas do Farmer entram no total, mas não nas taxas.',
@@ -262,14 +279,15 @@ dash.calc('geral_sdr', {
       campos.forEach((k) => { g[k] += n(r[k]); });
       if (!fora(r)) g.vendas_funil += n(r.vendas);
     });
-    return [...grupos.values()].map((g) => ({
+    const doPeriodo = linhas_salvas.filter((r) => usados.has(r.periodo)).map((r) => (mk6PitchParcial(linhas_salvas, usados) ? {...r, pitch_parcial: true} : r));
+    return mk6PitchSaida(doPeriodo, [...grupos.values()].map((g) => ({
       ...g,
       faturamento: Math.round(g.faturamento * 100) / 100,
       tx_agend: div(g.agendamentos, g.leads),
       tx_comparec: div(g.comparecimentos, g.agendamentos),
       tx_pitch: div(g.pitchs, g.comparecimentos),
       tx_conv: div(g.vendas_funil, g.comparecimentos),
-    })).sort((a, b) => b.faturamento - a.faturamento || b.vendas - a.vendas || b.leads - a.leads);
+    }))).sort((a, b) => b.faturamento - a.faturamento || b.vendas - a.vendas || b.leads - a.leads);
   },
 });
 
@@ -282,11 +300,13 @@ dash.calc('geral_totais', {
     const t = {leads: 0, agendamentos: 0, comparecimentos: 0, pitchs: 0, vendas: 0, faturamento: 0, vendas_funil: 0};
     geral_sdr.forEach((r) => { Object.keys(t).forEach((k) => { t[k] += Number(r[k]) || 0; }); });
     t.faturamento = Math.round(t.faturamento * 100) / 100;
+    const semPitch = geral_sdr.length > 0 && geral_sdr.every((r) => r.pitchs === null);
     return [{
       ...t,
+      pitchs: semPitch ? null : t.pitchs,
       tx_agend: div(t.agendamentos, t.leads),
       tx_comparec: div(t.comparecimentos, t.agendamentos),
-      tx_pitch: div(t.pitchs, t.comparecimentos),
+      tx_pitch: geral_sdr.some((r) => r.pitch_parcial) ? null : div(t.pitchs, t.comparecimentos),
       tx_conv: div(t.vendas_funil, t.comparecimentos),
     }];
   },
@@ -295,12 +315,13 @@ dash.calc('geral_totais', {
 dash.calc('ranking_sdr', {
   inputs: ['linhas_salvas', 'base', 'periodo_atual'],
   title: 'Ranking de SDRs (pitchs e recebimento)',
-  description: 'Todos os pré-vendas que já aparecem nos lançamentos, com pitchs, vendas e recebimento do período escolhido. Quem não lançou nada no período aparece com zero.',
+  description: 'Os pré-vendas com lançamentos no período escolhido (ou no último período salvo, se ele ainda estiver vazio), com pitchs, vendas e recebimento.',
   fn: (linhas_salvas, base, periodo_atual) => {
     const n = (v) => Number(v) || 0;
     const g = new Map();
     const novo = (nome) => ({pre_vendas: nome, pitchs: 0, vendas: 0, faturamento: 0});
-    linhas_salvas.forEach((r) => { const nome = String(r.pre_vendas || '').trim(); if (nome && !g.has(nome)) g.set(nome, novo(nome)); });
+    const ultimo = base.length ? '' : linhas_salvas.map((r) => String(r.periodo || '')).sort().pop();
+    linhas_salvas.filter((r) => r.periodo === ultimo).forEach((r) => { const nome = String(r.pre_vendas || '').trim(); if (nome && !g.has(nome)) g.set(nome, novo(nome)); });
     base.forEach((r) => {
       if (!r.pre_vendas) return;
       if (!g.has(r.pre_vendas)) g.set(r.pre_vendas, novo(r.pre_vendas));
@@ -317,12 +338,12 @@ dash.calc('ranking_sdr', {
       g.get(nome).pitchs += 2;
     }
     return [...g.values()]
-      .map((x) => ({...x, faturamento: Math.round(x.faturamento * 100) / 100}))
+      .map((x) => ({...x, pitchs: mk6PitchVazio(base) ? null : x.pitchs, faturamento: Math.round(x.faturamento * 100) / 100}))
       .sort((a, b) => a.pre_vendas.localeCompare(b.pre_vendas));
   },
 });
 
-dash.calc('sdr_funil', {
+mk6CalcPitch('sdr_funil', {
   inputs: ['sdr_base'],
   title: 'Métricas de cada pré-vendas por funil',
   description: 'Linhas do período mostrado na seção 05 somadas por pré-vendas e canal (funil), com as taxas de cada funil e a participação no faturamento do próprio pré-vendas. O Farmer não tem taxas, por estar fora do funil de agendamento.',
@@ -390,6 +411,7 @@ const mk6BaseDosPeriodos = (linhas_salvas, lista_periodos) => {
   const usados = new Set(lista_periodos.filter((p) => p.situacao === 'usado').map((p) => p.periodo));
   const campos = ['leads', 'agendamentos', 'comparecimentos', 'pitchs', 'vendas', 'faturamento'];
   const grupos = new Map();
+  const parcial = mk6PitchParcial(linhas_salvas, usados);
   linhas_salvas.filter((r) => usados.has(r.periodo)).forEach((r) => {
     const pre = String(r.pre_vendas || '').trim();
     const origem = String(r.origem || '').trim();
@@ -400,7 +422,7 @@ const mk6BaseDosPeriodos = (linhas_salvas, lista_periodos) => {
     campos.forEach((k) => { g[k] += n(r[k]); });
     if (r.pitch_informado === 'nao') g.pitch_informado = 'nao';
   });
-  return [...grupos.values()].map((g) => ({...g, faturamento: Math.round(g.faturamento * 100) / 100}));
+  return [...grupos.values()].map((g) => ({...g, ...(parcial ? {pitch_parcial: true} : {}), faturamento: Math.round(g.faturamento * 100) / 100}));
 };
 
 const mk6Totais = (base) => {
@@ -458,19 +480,19 @@ dash.calc('funil_base', {
   description: 'As linhas salvas dos períodos mostrados na seção 03, somadas por pré-vendas e origem. As do canal Farmer ficam marcadas como fora do funil de agendamento.',
   fn: mk6BaseDosPeriodos,
 });
-dash.calc('funil_totais', {
+mk6CalcPitch('funil_totais', {
   inputs: ['funil_base'],
   title: 'Totais da seção 03 (período mostrado)',
   description: 'Soma das linhas do período mostrado na seção 03 e as taxas de passagem do funil. Vendas do Farmer entram no total, mas não nas taxas.',
   fn: mk6Totais,
 });
-dash.calc('funil_por_canal', {
+mk6CalcPitch('funil_por_canal', {
   inputs: ['funil_base'],
   title: 'Métricas por canal da seção 03 (período mostrado)',
   description: 'Linhas do período mostrado na seção 03 somadas por canal, com as taxas de cada funil. Vendas do Farmer entram no total, mas não nas taxas.',
   fn: mk6PorCanal,
 });
-dash.calc('funil_linhas', {
+mk6CalcPitch('funil_linhas', {
   inputs: ['funil_base'],
   title: 'Métricas por pré-vendas e origem da seção 03 (período mostrado)',
   description: 'Cada pré-vendas × origem do período mostrado na seção 03, com as taxas individuais e a participação no faturamento do canal e do total. Linhas do Farmer ficam sem taxas.',
@@ -514,7 +536,7 @@ dash.calc('sdr_base', {
   description: 'As linhas salvas dos períodos mostrados na seção 05, somadas por pré-vendas e origem. As do canal Farmer ficam marcadas como fora do funil de agendamento.',
   fn: mk6BaseDosPeriodos,
 });
-dash.calc('sdr_por_canal', {
+mk6CalcPitch('sdr_por_canal', {
   inputs: ['sdr_base'],
   title: 'Média de cada funil na seção 05 (período mostrado)',
   description: 'Linhas do período mostrado na seção 05 somadas por canal, usadas para comparar as taxas de cada pré-vendas com a média do funil.',
