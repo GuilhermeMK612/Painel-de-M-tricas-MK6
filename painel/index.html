@@ -313,8 +313,8 @@
     <button type="button" class="x-btn x-btn-ghost" data-fechar>Cancelar</button>
   </form>
 </dialog>
-<script src="calculos.js?v=20261207-live"></script>
-<script src="painel.js?v=20261207-cartao"></script>
+<script src="calculos.js?v=20261227-live"></script>
+<script src="painel.js?v=20261227-live"></script>
 <script src="editor.js"></script>
 <script>
 (() => {
@@ -405,7 +405,7 @@
     const detalhe = base.completo ? pagina('Detalhamento por pré-vendas e funil',
       tabela(['Pré-vendas', 'Funil', ...rotulos], pares.map(([par, r]) => [...JSON.parse(par), ...valores(r)])), 'quebra') : '';
     // A live foi informada apenas para o recorte inteiro de 1 a 6 de dezembro.
-    const live = de <= '2026-12-01' && ate >= '2026-12-06' ? pagina('Live do Instagram',
+    const live = de <= '2026-12-01' && ate >= '2026-12-06' && !porCanal.some(([canal]) => canal === 'Live do Instagram') ? pagina('Live do Instagram',
       '<h2>Resultado da live · 01 a 06/12/2026</h2>' +
       tabela(['Leads', 'Agendamentos', 'Comparecimentos', 'Pitches', 'Vendas', 'Caixa'], [[9, 2, 2, 2, '—', '—']]) +
       '<h2>Taxas da live</h2>' + tabela(rotulos.slice(6), [[taxa(2, 9), taxa(2, 2), taxa(2, 2), '—']]) +
